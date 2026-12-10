@@ -8,7 +8,7 @@
 
 ## Живой сайт
 
-**Домен: [https://schedulenhtk.pages.dev](https://schedulenhtk.pages.dev)** — рабочая версия приложения, размещённая на **Cloudflare Pages** (production-ветка `main`, автодеплой при каждом пуше).
+**Домен: [https://schedulenhtk.pages.dev](https://schedulenhtk.pages.dev)** — рабочая версия приложения, размещённая на **Cloudflare Pages** (production-ветка `main`, автодеплой при каждом пуше).При входе используйте VPN.
 
 | Параметр | Значение |
 |---|---|
