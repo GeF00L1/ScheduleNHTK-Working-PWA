@@ -13,13 +13,11 @@
 | Параметр | Значение |
 |---|---|
 | Публичный адрес | `https://schedulenhtk.pages.dev` |
-| Хостинг | Cloudflare Pages (бесплатный тариф) |
+| Хостинг | Cloudflare Pages |
 | Production-ветка | `main` |
 | Команда сборки | `npm run build` |
 | Каталог сборки | `dist` |
 | Переменная окружения | `NODE_VERSION=22` |
-| Прокси расписания | `/api/schedule` → `functions/api/schedule.js` (Pages Function) |
-
 Проверка работоспособности прокси: `https://schedulenhtk.pages.dev/api/schedule?path=/` должен вернуть HTML страницы колледжа с заголовком `X-Schedule-Source: upstream-live`.
 
 ### Зачем нужен веб-сайт
