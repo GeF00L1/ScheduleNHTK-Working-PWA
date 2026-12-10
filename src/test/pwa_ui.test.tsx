@@ -1,0 +1,176 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { appDb } from '../storage/db';
+import { NhtkSchedulePwaApp } from '../ui/App';
+
+const fixtures = {
+  index: fs.readFileSync(
+    path.resolve(__dirname, '../../public/snapshots/index.html'),
+    'utf8',
+  ),
+  groups: fs.readFileSync(
+    path.resolve(__dirname, '../../public/snapshots/gruppy.html'),
+    'utf8',
+  ),
+  group18: fs.readFileSync(
+    path.resolve(__dirname, '../../public/snapshots/group_18.12.131.html'),
+    'utf8',
+  ),
+};
+
+describe('Полный UI-поток PWA «Расписание НХТК»', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await appDb.wipeAll();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        let decoded = url;
+        for (let i = 0; i < 2; i++) {
+          try {
+            decoded = decodeURIComponent(decoded);
+          } catch {
+            break;
+          }
+        }
+
+        if (decoded.includes('группы.html') || decoded.includes('gruppy.html')) {
+          return new Response(fixtures.groups, {
+            status: 200,
+            headers: { 'X-Schedule-Source': 'upstream-live' },
+          });
+        }
+        if (decoded.includes('18.12.131')) {
+          return new Response(fixtures.group18, {
+            status: 200,
+            headers: { 'X-Schedule-Source': 'upstream-live' },
+          });
+        }
+        if (decoded.includes('/releases')) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        return new Response(fixtures.index, {
+          status: 200,
+          headers: { 'X-Schedule-Source': 'upstream-live' },
+        });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('проходит путь: выбор группы → Главная → Расписание → Как установить (Android/iPhone/ПК) → Настройки (смена темы)', async () => {
+    const { unmount } = render(<NhtkSchedulePwaApp />);
+
+    // 1. Экран выбора группы при первом запуске
+    await waitFor(() => {
+      expect(screen.getByText('Выбор группы')).toBeInTheDocument();
+    });
+    const searchInput = await screen.findByPlaceholderText('Поиск по номеру группы…');
+    fireEvent.change(searchInput, { target: { value: '18.12.131' } });
+
+    const groupTile = await screen.findByText('18.12.131');
+    fireEvent.click(groupTile);
+
+    // 2. Главный экран: есть шапка с кнопкой синхронизации и карточка группы, нет лишних карточек
+    await waitFor(() => {
+      expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Синхронизировать расписание')).toBeInTheDocument();
+    expect(screen.queryByText('Проверить обновления')).not.toBeInTheDocument();
+
+    // 3. Переход в раздел «Расписание» и переключение День / Неделя
+    fireEvent.click(screen.getAllByText('Расписание')[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Неделя' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Неделя' }));
+    expect(screen.getByRole('tab', { name: 'Неделя' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // 4. Переход в раздел «Как установить приложение» и проверка всех трёх платформ
+    fireEvent.click(screen.getByText('Установка'));
+    await waitFor(() => {
+      expect(screen.getByText('Как установить приложение')).toBeInTheDocument();
+    });
+
+    // Android — все 5 обязательных шагов
+    fireEvent.click(screen.getByRole('tab', { name: 'Android' }));
+    expect(
+      screen.getAllByText('Откройте сайт в Google Chrome').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText('Нажмите на меню браузера (три точки)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Выберите «Установить приложение» или «Добавить на главный экран»',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Подтвердите установку')).toBeInTheDocument();
+    expect(
+      screen.getByText('Найдите иконку приложения на рабочем столе'),
+    ).toBeInTheDocument();
+
+    // iPhone — все 4 обязательных шага
+    fireEvent.click(screen.getByRole('tab', { name: 'iPhone' }));
+    expect(screen.getAllByText('Откройте сайт в Safari').length).toBeGreaterThan(0);
+    expect(screen.getByText('Нажмите кнопку «Поделиться»')).toBeInTheDocument();
+    expect(screen.getByText('Выберите «На экран Домой»')).toBeInTheDocument();
+    expect(screen.getByText('Подтвердите добавление')).toBeInTheDocument();
+
+    // Компьютер — все 4 обязательных шага
+    fireEvent.click(screen.getByRole('tab', { name: 'Компьютер' }));
+    expect(
+      screen.getAllByText('Откройте сайт в поддерживаемом браузере').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(
+        'Найдите кнопку установки в адресной строке или меню браузера',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Нажмите «Установить»')).toBeInTheDocument();
+    expect(
+      screen.getByText('Запустите приложение отдельно от вкладки браузера'),
+    ).toBeInTheDocument();
+
+    // 5. Переход в «Настройки», смена темы на Светлую и проверка сохранения
+    fireEvent.click(screen.getAllByText('Настройки')[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Тема интерфейса')).toBeInTheDocument();
+    });
+    const themeTrigger = screen.getByLabelText('Тема интерфейса');
+    fireEvent.click(themeTrigger);
+    fireEvent.click(screen.getByRole('option', { name: 'Светлая' }));
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem('linearThemeOption')).toBe('light');
+
+    unmount();
+  });
+
+  it('сохраняет выбранную группу и расписание после перезагрузки страницы и при офлайн-режиме', async () => {
+    await appDb.saveProfile({ groupCode: '18.12.131' });
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+
+    const { unmount } = render(<NhtkSchedulePwaApp />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('Офлайн-режим · показано сохранённое расписание'),
+    ).toBeInTheDocument();
+
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    unmount();
+  });
+});
