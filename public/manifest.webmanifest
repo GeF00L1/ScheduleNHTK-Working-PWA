@@ -1,0 +1,72 @@
+{
+  "id": "./",
+  "name": "Расписание НХТК",
+  "short_name": "Расписание НХТК",
+  "description": "Расписание занятий НХТК им. Д. И. Менделеева — таймеры пар и перемен, офлайн-кеш, архив недель и уведомления.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#08090A",
+  "theme_color": "#08090A",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Сегодня",
+      "short_name": "Сегодня",
+      "description": "Открыть текущие пары и таймер",
+      "url": "./?tab=home",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Расписание",
+      "short_name": "Расписание",
+      "description": "Открыть расписание на день или неделю",
+      "url": "./?tab=schedule",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Как установить",
+      "short_name": "Установка",
+      "description": "Инструкция по установке на главный экран",
+      "url": "./?tab=install",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Настройки",
+      "short_name": "Настройки",
+      "description": "Группа, тема, синхронизация и уведомления",
+      "url": "./?tab=settings",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

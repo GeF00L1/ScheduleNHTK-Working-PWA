@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="rgb(132 233 239)" /><link rel="stylesheet" href="/общие.css"><link rel="stylesheet" href="/компьютер.css" media="all and (min-resolution: 72dpi) and (max-resolution: 143dpi)"><link rel="stylesheet" href="/телефон.css" media="all and (min-resolution: 144dpi)"><title>Расписание</title><link type="image/png" rel="icon" href="/logo-shalom.png"><link rel="apple-touch-icon" href="/logo-shalom.png"><script src="/бездействие.js"></script></head>
+<body>
+<div id="страница">
+<table><tr><td><a href="/"><img id="logo" src="/logo.png"></a></td><td id="куаркод"></td></tr></table><script>'use strict';
+	;
+	(async () => {
+	  'use strict';
+	  const адрес = (await(ип()));
+	  if (адрес === '192.0.2.10' || адрес === '192.0.2.11') {
+	    const код_пробел_адреса = document.getElementById('куаркод');
+	    if (код_пробел_адреса) {
+	      код_пробел_адреса.innerHTML = '<img width="164" height="164"  src="/адрес.gif">';
+	    }
+	  }
+	})();</script><h1>Расписание занятий 30 ноября — 26 декабря 2026 г.</h1>
+<h2><a href="группы.html#заголовок">Группы</a></h2>
+<h2><a href="преподаватели.html#заголовок">Преподаватели</a></h2>
+<h2><a href="аудитории.html#заголовок">Аудитории</a></h2>
+<h2><a href="этажи.html#заголовок">Этажи</a></h2>
+<div id="текущий день"></div><script>const дниССокращённымиЗанятиями = {}</script><script src="текущий день.js"></script><h1><a href='/.архив'>Архив расписаний</a></h1>
+</div><div id="вверх">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 34 34" enable-background="new 0 0 50 50">
+<path
+	d="
+	M 33 25
+	L 25 17
+	L 17 25"
+	style="
+	fill: none;
+	stroke: black;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	"
+/>
+<path
+	d="M 25 17 v 17"
+	style="
+	stroke: black;
+	stroke-width: 2;
+	stroke-linecap: round;
+	"
+/>
+<path
+	d="
+	M 25 9
+	A 16 16 0 0 1 41 25
+	A 16 16 0 0 1 25 41
+	A 16 16 0 0 1 9 25
+	A 16 16 0 0 1 25 9
+	"
+	style="
+	stroke: rgb(200, 200, 200);
+	stroke-width: 2;
+	fill: none;
+	"
+/>
+<path
+	d="
+	M 25 9
+	A 16 16 0 0 1 41 25
+	A 16 16 0 0 1 25 41
+	A 16 16 0 0 1 9 25
+	A 16 16 0 0 1 25 9
+	"
+	style="
+	stroke: black;
+	stroke-width: 2;
+	stroke-linecap: round;
+	fill: none;
+	stroke-dasharray: 100.531;
+	stroke-dashoffset: 10;
+	"
+	id="доля прокрутки"
+/>
+</svg>
+</div><script src="/вверх.js"></script><div id="счётчик"></div></body></html>
