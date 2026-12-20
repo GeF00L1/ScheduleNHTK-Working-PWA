@@ -1,9 +1,9 @@
 {
   "name": "nhtk-schedule-pwa",
-  "version": "1.5.0",
+  "version": "1.6.2",
   "private": true,
   "type": "module",
-  "description": "Расписание НХТК им. Д. И. Менделеева — полноценное Progressive Web App (Linear UI, Inter, Lucide Icons, Anime.js)",
+  "description": "Расписание НХТК им. Д. И. Менделеева — полноценное Progressive Web App (Manrope, Lucide Icons, Anime.js)",
   "scripts": {
     "dev": "node server/dev.mjs",
     "build": "tsc -b && vite build",

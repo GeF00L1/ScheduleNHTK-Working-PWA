@@ -1061,3 +1061,15 @@ html[data-platform='ios'][data-theme='light'] {
   .shell-main { overflow-y: auto; }
   .shell-main .screen-scroll { flex: none; overflow: visible; }
 }
+
+.bar-icon { position: relative; }
+.update-dot {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 9px);
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+}

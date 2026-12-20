@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ANNOUNCEMENT_REFRESH_MS, noticeService, type Announcement } from '../../notifications/noticeService';
 import { notificationService } from '../../notifications/notificationService';
@@ -7,10 +7,12 @@ import { appDb } from '../../storage/db';
 import { LinearSurface } from './LinearUi';
 
 export function AnnouncementBanner() {
+  const mounted = useRef(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
 
   const refresh = useCallback(async (force = false) => {
     const active = await noticeService.activeAnnouncements(force);
+    if (!mounted.current) return;
     setAnnouncements(active);
     if (!settingsService.load().notificationsEnabled || notificationService.getSupportState() !== 'granted') return;
     for (const item of active) {
@@ -23,6 +25,7 @@ export function AnnouncementBanner() {
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     void refresh();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh(true);
@@ -35,6 +38,7 @@ export function AnnouncementBanner() {
     window.addEventListener('online', onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      mounted.current = false;
       window.clearInterval(timer);
       window.removeEventListener('nhtk:refresh-notices', onVisible);
       window.removeEventListener('focus', onVisible);

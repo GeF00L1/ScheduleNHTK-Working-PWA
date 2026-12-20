@@ -11,6 +11,8 @@ import { LessonDetailsDialog } from '../components/LessonDetailsDialog';
 import { LinearSurface } from '../components/LinearUi';
 
 const selectedKey = 'teachers:selected';
+const searchKey = (text: string) =>
+  text.toLocaleLowerCase('ru').replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
 const dateOf = (key: string) => collegeTime(collegeMidnightMsOfDayKey(key));
 
 export function TeacherFlow({ onBack }: { onBack: () => void }) {
@@ -86,7 +88,8 @@ export function TeacherFlow({ onBack }: { onBack: () => void }) {
 
   const monday = weekStartKeyOf(collegeMidnightMsOfDayKey(day));
   const days = Array.from({ length: 7 }, (_, i) => dayKeyPlus(monday, i));
-  const filtered = teachers.filter(t => t.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const term = searchKey(query);
+  const filtered = teachers.filter(t => searchKey(t.name).includes(term));
   const date = dateOf(day);
   const label = (key: string) => dayMonthRu(dateOf(key).day, dateOf(key).month);
   return (

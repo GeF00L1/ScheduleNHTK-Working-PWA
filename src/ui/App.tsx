@@ -23,7 +23,7 @@ import {
 } from '../state/AppContext';
 import { LinearBadge, LinearSurface } from './components/LinearUi';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
-import { ReleaseNoticeBanner } from './components/ReleaseNoticeBanner';
+import { useReleaseCheck } from './useReleaseCheck';
 import { useScreenTransition } from './motion';
 import { ChangesModal } from './screens/ChangesModal';
 import { GroupPickScreen } from './screens/GroupPickScreen';
@@ -183,7 +183,6 @@ function RootGate() {
 
       <ChangesModal open={changesModalOpen} onClose={closeChangesModal} />
       <AnnouncementBanner />
-      <ReleaseNoticeBanner />
 
       {toastMessage && (
         <div className="linear-toast" role="status" aria-live="polite">
@@ -204,6 +203,8 @@ function MainShell() {
     pwaStatus,
   } = useApp();
 
+  const updates = useReleaseCheck();
+  const updateAvailable = pwaStatus.swUpdateReady || updates.result?.hasNewerRelease;
   const mainRef = useRef<HTMLElement | null>(null);
   useScreenTransition(mainRef, activeTab);
 
@@ -242,7 +243,7 @@ function MainShell() {
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {item.label}
                 </span>
-                {item.id === 'settings' && pwaStatus.canPromptInstall && !pwaStatus.isStandalone && (
+                {item.id === 'settings' && updateAvailable && (
                   <span
                     style={{
                       width: '6px',
@@ -275,7 +276,7 @@ function MainShell() {
         {activeTab === 'schedule' && <ScheduleScreen />}
         {activeTab === 'teachers' && <TeacherFlow onBack={() => setActiveTab('schedule')} />}
         {activeTab === 'install' && <InstallTutorialScreen />}
-        {activeTab === 'settings' && <SettingsScreen />}
+        {activeTab === 'settings' && <SettingsScreen updates={updates} />}
       </main>
 
       {/* Компактная нижняя панель навигации на смартфонах (< 700px) */}
@@ -292,7 +293,12 @@ function MainShell() {
                 className={`bottom-bar-item ${active ? 'active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
               >
-                <span className="bar-icon">{item.icon(23)}</span>
+                <span className="bar-icon">
+                  {item.icon(23)}
+                  {item.id === 'settings' && updateAvailable && (
+                    <span className="update-dot" title="Доступно обновление" />
+                  )}
+                </span>
                 <span className="bottom-bar-label">{item.shortLabel}</span>
               </button>
             );

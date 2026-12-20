@@ -39,7 +39,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
         }
 
         if (decoded.includes('преподаватели.html')) {
-          return new Response('<h1>Педагоги</h1><a href="teacher.html">Иванова Е. А.</a>',
+          return new Response('<h1>Педагоги</h1><a href="teacher.html">Семёнова Е. А.</a>',
             { headers: { 'X-Schedule-Source': 'upstream-live' } });
         }
         if (decoded.includes('teacher.html')) {
@@ -61,7 +61,11 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
           });
         }
         if (decoded.includes('/releases')) {
-          return new Response(JSON.stringify([]), { status: 200 });
+          return new Response(JSON.stringify({
+            tag_name: 'v2.0.0+20',
+            html_url: 'https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v2.0.0',
+            body: '### Список изменений',
+          }), { status: 200 });
         }
         return new Response(fixtures.index, {
           status: 200,
@@ -78,8 +82,8 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
   it('открывает педагога без выбора группы, показывает пары и возвращается к группам', async () => {
     render(<NhtkSchedulePwaApp />);
     fireEvent.click(await screen.findByLabelText('Педагоги'));
-    fireEvent.change(await screen.findByLabelText('Поиск преподавателя'), { target: { value: 'иван' } });
-    fireEvent.click(await screen.findByText('Иванова Е. А.'));
+    fireEvent.change(await screen.findByLabelText('Поиск преподавателя'), { target: { value: '  СЕМЕНОВ  ' } });
+    fireEvent.click(await screen.findByText('Семёнова Е. А.'));
     expect(await screen.findByText('Группа 18.09.24')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Неделя'));
     expect(screen.getByText('Химия')).toBeInTheDocument();
@@ -87,6 +91,16 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     await screen.findByLabelText('Поиск преподавателя');
     fireEvent.click(screen.getByLabelText('Назад'));
     expect(await screen.findByText('Выбор группы')).toBeInTheDocument();
+  });
+
+  it('показывает новый релиз в настройках, не перекрывая расписание', async () => {
+    await appDb.saveProfile({ groupCode: '18.12.131' });
+    render(<NhtkSchedulePwaApp />);
+    await screen.findByTitle('Доступно обновление');
+    expect(screen.queryByText(/Новая версия мобильного приложения/)).toBeNull();
+    fireEvent.click(screen.getAllByText('Настройки')[0]);
+    expect(await screen.findByText(/Новая версия мобильного приложения 2.0.0/)).toBeInTheDocument();
+    expect(screen.getByText('Что нового').closest('details')).not.toHaveAttribute('open');
   });
 
   it('проходит путь: выбор группы → Главная → Расписание → Как установить (Android/iPhone/ПК) → Настройки (смена темы)', async () => {

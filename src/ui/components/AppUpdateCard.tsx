@@ -1,12 +1,9 @@
-import { useState } from 'react';
 import { CircleAlert, ExternalLink, Package, PackageCheck, RefreshCw, Sparkles } from 'lucide-react';
 import { AppConstants } from '../../core/constants';
 import { pwaController } from '../../pwa/pwaController';
 import { useApp } from '../../state/AppContext';
-import { checkAllUpdates, type ReleaseAssetSummary } from '../../update/updateService';
+import type { ReleaseCheck } from '../useReleaseCheck';
 import { LinearSurface } from './LinearUi';
-
-type Phase = 'idle' | 'checking' | 'upToDate' | 'updateAvailable' | 'error';
 
 function formatPublishedAt(raw: string | null): string | null {
   if (!raw) return null;
@@ -14,24 +11,13 @@ function formatPublishedAt(raw: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(date);
 }
 
-export function AppUpdateCard() {
+export function AppUpdateCard({ updates }: { updates: ReleaseCheck }) {
   const { pwaStatus } = useApp();
-  const [phase, setPhase] = useState<Phase>(pwaStatus.swUpdateReady ? 'updateAvailable' : 'idle');
-  const [latestRelease, setLatestRelease] = useState<ReleaseAssetSummary | null>(null);
-  const [hasNewerRelease, setHasNewerRelease] = useState(false);
+  const { result, checking, failed, check } = updates;
+  const latestRelease = result?.latestRelease;
+  const hasNewerRelease = result?.hasNewerRelease;
   const hasUpdate = pwaStatus.swUpdateReady || hasNewerRelease;
-
-  async function handleCheck() {
-    setPhase('checking');
-    const result = await checkAllUpdates(true);
-    if (!result.latestRelease && !result.swUpdateReady) {
-      setPhase('error');
-      return;
-    }
-    setLatestRelease(result.latestRelease);
-    setHasNewerRelease(result.hasNewerRelease);
-    setPhase(result.swUpdateReady || result.hasNewerRelease ? 'updateAvailable' : 'upToDate');
-  }
+  const phase = checking ? 'checking' : failed ? 'error' : result ? 'upToDate' : 'idle';
 
   const publishedAt = formatPublishedAt(latestRelease?.publishedAt ?? null);
   return (
@@ -54,7 +40,7 @@ export function AppUpdateCard() {
       <div style={{ marginTop: 10, fontSize: 12 }}>
         {pwaStatus.swUpdateReady ? (
           <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-            Доступно обновление веб-приложения. Service Worker и офлайн-кэш сохранены.
+            Доступно обновление веб-приложения.
           </span>
         ) : phase === 'error' ? (
           <span role="alert">Не удалось проверить версию. Повторите позже.</span>
@@ -65,14 +51,21 @@ export function AppUpdateCard() {
         ) : phase === 'upToDate' ? (
           <span style={{ color: 'var(--status-live)' }}>Новой стабильной версии пока нет.</span>
         ) : (
-          <span style={{ color: 'var(--text-secondary)' }}>Проверяется GitHub Releases основного репозитория; PWA обновляется через Service Worker.</span>
+          <span style={{ color: 'var(--text-secondary)' }}>Версии сайта и мобильного приложения проверяются автоматически.</span>
         )}
       </div>
 
       {latestRelease && hasNewerRelease && (
         <div style={{ marginTop: 8, padding: 10, borderRadius: 6, background: 'var(--elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: 12 }}>
           <div>Опубликован: {publishedAt ?? 'дата не указана'}</div>
-          {latestRelease.notes && <div style={{ marginTop: 6, whiteSpace: 'pre-line', maxHeight: 110, overflowY: 'auto' }}>{latestRelease.notes}</div>}
+          {latestRelease.notes && (
+            <details style={{ marginTop: 6 }}>
+              <summary style={{ cursor: 'pointer' }}>Что нового</summary>
+              <div style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                {latestRelease.notes.replace(/^#{1,6}\s+/gm, '')}
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -82,7 +75,7 @@ export function AppUpdateCard() {
             <RefreshCw size={14} /><span>Обновить веб-приложение</span>
           </button>
         )}
-        <button type="button" className="btn-outlined" disabled={phase === 'checking'} onClick={() => void handleCheck()}>
+        <button type="button" className="btn-outlined" disabled={phase === 'checking'} onClick={() => void check(true)}>
           {phase === 'checking' ? <span className="spinner" style={{ width: 13, height: 13 }} /> : <RefreshCw size={13.5} />}
           <span>Проверить версию</span>
         </button>

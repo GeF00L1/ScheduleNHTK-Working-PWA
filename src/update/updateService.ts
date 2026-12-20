@@ -72,14 +72,9 @@ export interface ReleaseCheckResult {
 }
 
 function installedVersion(): ParsedVersion {
-  return parseVersion(AppConstants.appVersion) ?? {
-    major: 1,
-    minor: 5,
-    patch: 0,
-    build: 7,
-    semver: '1.5.0',
-    humanLabel: '1.5.0 (сборка 7)',
-  };
+  const version = parseVersion(AppConstants.appVersion);
+  if (!version) throw new Error('Некорректная версия PWA');
+  return version;
 }
 
 async function fetchLatestRelease(force: boolean): Promise<{ release: ReleaseAssetSummary | null; checkedAt: number; fromCache: boolean }> {
@@ -122,8 +117,7 @@ async function fetchLatestRelease(force: boolean): Promise<{ release: ReleaseAss
     return { release, checkedAt: now, fromCache: false };
   } catch {
     // Сеть/API недоступны: отдать последний сохранённый релиз без навязчивой ошибки.
-    await appDb.setSyncValue(RELEASE_CHECKED_KEY, String(now));
-    return { release: cached, checkedAt: now, fromCache: true };
+    return { release: cached, checkedAt, fromCache: true };
   }
 }
 

@@ -41,6 +41,7 @@ import {
   type SyncInterval,
   type ThemeOption,
 } from '../../storage/settings';
+import type { ReleaseCheck } from '../useReleaseCheck';
 import { AppUpdateCard } from '../components/AppUpdateCard';
 import {
   LinearDialog,
@@ -50,7 +51,7 @@ import {
 } from '../components/LinearUi';
 import { useStaggerList } from '../motion';
 
-export function SettingsScreen() {
+export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
   const {
     group,
     settings,
@@ -257,7 +258,7 @@ export function SettingsScreen() {
               }
             />
           </LinearSurface>
-          <AppUpdateCard />
+          <AppUpdateCard updates={updates} />
 
           <SectionTitle title="Уведомления" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
