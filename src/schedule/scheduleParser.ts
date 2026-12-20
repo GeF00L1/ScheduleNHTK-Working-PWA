@@ -233,6 +233,97 @@ export class ScheduleParser {
     return lessons;
   }
 
+  /** Список преподавателей со страницы `преподаватели.html`; только ссылки из HTML-источника. */
+  static parseTeacherList(html: string): TeacherRef[] {
+    const doc = parseHtml(html);
+    const byUrl = new Map<string, TeacherRef>();
+    for (const anchor of Array.from(doc.querySelectorAll('a[href]'))) {
+      const name = cleanText(anchor.textContent);
+      const href = anchor.getAttribute('href') ?? '';
+      if (!name || !/\.html(?:#.*)?$/iu.test(href)) continue;
+      const link = absolutize(href);
+      if (!link) continue;
+      const parsed = new URL(link);
+      if (parsed.hostname !== new URL(AppConstants.scheduleBaseUrl).hostname) continue;
+      byUrl.set(parsed.pathname, { name, link: parsed.href });
+    }
+    return [...byUrl.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  }
+
+  /** Разбирает преподавательскую страницу по заголовкам таблицы, не по фиксированным индексам. */
+  static parseTeacherPage(html: string): Lesson[] {
+    const doc = parseHtml(html);
+    const table = findScheduleTable(doc);
+    if (!table) return [];
+    const headerRow = Array.from(table.querySelectorAll('tr')).find((row) =>
+      row.classList.contains('заголовки'),
+    );
+    if (!headerRow) return [];
+    const labels = Array.from(headerRow.querySelectorAll('th, td')).map((cell) =>
+      cleanText(cell.textContent).toLocaleLowerCase('ru'),
+    );
+    const findColumn = (pattern: RegExp) => labels.findIndex((label) => pattern.test(label));
+    const columns = {
+      pair: Array.from(headerRow.querySelectorAll('th, td')).findIndex(
+        (cell, i) => labels[i].includes('пара') || cell.querySelector('.пара-заголовок') !== null,
+      ),
+      time: findColumn(/время/u),
+      group: findColumn(/групп/u),
+      subject: findColumn(/предмет/u),
+      room: findColumn(/ауд/u),
+    };
+    if (Object.values(columns).some((index) => index < 0)) return [];
+
+    const lessons: Lesson[] = [];
+    for (const row of Array.from(table.querySelectorAll('tr.занятие'))) {
+      const cells = Array.from(row.querySelectorAll('td'));
+      if (Math.max(...Object.values(columns)) >= cells.length) continue;
+      const dataTime = row.getAttribute('data-время') ?? '';
+      const epoch = Array.from(dataTime.matchAll(/-?\d+/g)).map((m) => Number(m[0]));
+      if (epoch.length < 2 || !Number.isFinite(epoch[0]) || !Number.isFinite(epoch[1])) continue;
+
+      const pairCell = cells[columns.pair];
+      const pairDiv = Array.from(pairCell.querySelectorAll('div')).find((el) => el.classList.contains('пара'));
+      const pairOwnText = pairDiv
+        ? Array.from(pairDiv.childNodes).filter((node) => node.nodeType === 3).map((node) => node.textContent ?? '').join('')
+        : cleanText(pairCell.textContent);
+      const pairMatch = pairOwnText.match(/\d+/u) ?? cleanText(pairDiv?.textContent).match(/\d+/u);
+      const pairNo = pairMatch ? Number.parseInt(pairMatch[0], 10) : null;
+      const timeCell = cells[columns.time];
+      const timeText = cleanText(timeCell.querySelector('span.время-пары')?.textContent ?? timeCell.textContent) || null;
+      const subjectCell = cells[columns.subject];
+      const subjectAnchor = Array.from(subjectCell.querySelectorAll('a')).find((a) => a.classList.contains('мудл')) ?? subjectCell.querySelector('a');
+      const subject = cleanText(subjectAnchor?.textContent ?? subjectCell.textContent);
+      const groupCell = cells[columns.group];
+      const groupName = cleanText(groupCell.textContent);
+      const rooms = extractRefs<RoomRef>(cells[columns.room], (name, link) => ({ name, link }));
+      const markers: string[] = [];
+      for (const span of Array.from(subjectCell.querySelectorAll('span.без-переносов'))) {
+        const marker = cleanText(span.textContent);
+        if (isMarker(marker)) markers.push(marker);
+      }
+      let normalizedSubject = subject;
+      for (const marker of markers) normalizedSubject = normalizedSubject.replace(marker, ' ');
+      normalizedSubject = cleanText(normalizedSubject);
+      lessons.push(createLesson({
+        startMs: epoch[0],
+        endMs: epoch[1],
+        pairNo: Number.isFinite(pairNo) ? pairNo : null,
+        timeText,
+        subject: normalizedSubject,
+        subjectLink: subjectAnchor?.getAttribute('href'),
+        groupName,
+        markers,
+        rooms,
+        rowHash: hashRow({
+          startMs: epoch[0], endMs: epoch[1], pairNo, timeText,
+          subject: normalizedSubject, markers, teachers: '', rooms: rooms.map((room) => room.name).join(','),
+        }),
+      }));
+    }
+    return lessons;
+  }
+
   /** Список групп со страницы `группы.html`. */
   static parseGroupList(html: string): string[] {
     const doc = parseHtml(html);

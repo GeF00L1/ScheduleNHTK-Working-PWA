@@ -36,7 +36,7 @@ import {
 import { useStaggerList } from '../motion';
 
 export function ScheduleScreen() {
-  const { group, nowMs, syncService } = useApp();
+  const { group, nowMs, syncService, setActiveTab, openGroupPickerModal, online } = useApp();
 
   const todayKey = dayKeyOf(nowMs);
   const thisWeekKey = weekStartKeyOf(nowMs);
@@ -145,6 +145,20 @@ export function ScheduleScreen() {
           />
         </div>
       </header>
+
+      <div className="responsive-body">
+        <LinearSurface margin="10px var(--margin-h) 0" padding="12px 16px">
+          <div className="group-summary">
+            <div>
+              <small>МОЯ ГРУППА</small>
+              <strong>{group}</strong>
+            </div>
+            <button className="btn-text" onClick={() => setActiveTab('home')}>Сводка</button>
+            <button className="btn-text" onClick={openGroupPickerModal}>Сменить</button>
+          </div>
+          {!online && <small>Офлайн-режим · показано сохранённое расписание</small>}
+        </LinearSurface>
+      </div>
 
       {/* Компактная панель переключения дат */}
       <div

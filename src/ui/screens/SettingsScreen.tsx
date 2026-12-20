@@ -192,9 +192,12 @@ export function SettingsScreen() {
                   <RefreshCw size={15.5} />
                 )
               }
-              title="Обновить расписание сейчас"
+              title="Обновить расписание и объявления"
               onClick={
-                syncRunning ? undefined : () => void runSync({ force: true })
+                syncRunning ? undefined : () => {
+                  window.dispatchEvent(new Event('nhtk:refresh-notices'));
+                  void runSync({ force: true });
+                }
               }
               trailing={
                 <ChevronRight size={14} style={{ color: 'var(--text-tertiary)' }} />

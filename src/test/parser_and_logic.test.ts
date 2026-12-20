@@ -10,6 +10,8 @@ import { domainToAscii, normalizeUrlString } from '../core/idna';
 import { collegeMidnightMsOfDayKey, dayKeyOf, weekStartKeyOf } from '../core/tz';
 import { createLesson } from '../schedule/models';
 import { ScheduleParser } from '../schedule/scheduleParser';
+import { validateAnnouncementsDocument } from '../notifications/noticeService';
+import { parseStableRelease, parseVersion } from '../update/updateService';
 import { AppDb } from '../storage/db';
 import { diffLessons } from '../storage/syncService';
 
@@ -103,6 +105,37 @@ describe('ScheduleParser на реальных HTML-страницах колл�
       readSnapshot('archive_week.html'),
     );
     expect(archivedLessons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Преподаватели, объявления и релизы', () => {
+  it('извлекает преподавателей только из списка сайта и разбирает расписание по заголовкам колонок', () => {
+    const directory = '<h1>Преподаватели</h1><a href="Абраменко Ю. В..html#заголовок">Абраменко Ю. В.</a>';
+    const teachers = ScheduleParser.parseTeacherList(directory);
+    expect(teachers).toHaveLength(1);
+    expect(teachers[0].name).toBe('Абраменко Ю. В.');
+    expect(teachers[0].link).toContain('xn--80aapkb3algkc.xn--j1afpl.xn--p1ai');
+
+    // Структурный контракт из сообщённых заголовков живой страницы; это не снимок сайта.
+    const page = `<table class="расписание"><tr class="заголовки"><td><div class="пара-заголовок"></div></td><td>Время</td><td>Группа</td><td>Предмет</td><td>Ауд.</td></tr><tr class="занятие" data-время='[1796002200000,1796007900000]'><td><div class="пара">2</div></td><td><span class="время-пары">08:30–10:05</span></td><td><a href="18.12.131.html#заголовок">18.12.131</a></td><td><a class="мудл" href="https://do.nhtk-edu.ru/course/view.php?id=1">Органическая химия</a></td><td><a href="215.html#заголовок">215</a></td></tr></table>`;
+    const lessons = ScheduleParser.parseTeacherPage(page);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0]).toMatchObject({ pairNo: 2, groupName: '18.12.131', subject: 'Органическая химия' });
+    expect(lessons[0].roomsText).toBe('215');
+    expect(lessons[0].dayKey).toBe('2026-11-30');
+  });
+
+  it('строго валидирует JSON объявлений и принимает текст без интерпретации HTML', () => {
+    const valid = { schemaVersion: 1, announcements: [{ id: 'n1', title: 'Окно обслуживания', body: '<b>Это обычный текст</b>', startsAt: '2026-12-11T09:00:00Z', expiresAt: '2026-12-12T09:00:00Z' }] };
+    expect(validateAnnouncementsDocument(valid)[0].body).toBe('<b>Это обычный текст</b>');
+    expect(() => validateAnnouncementsDocument({ schemaVersion: 2, announcements: [] })).toThrow();
+    expect(() => validateAnnouncementsDocument({ schemaVersion: 1, announcements: [valid.announcements[0], valid.announcements[0]] })).toThrow();
+  });
+
+  it('сравнивает v-префикс и игнорирует prerelease', () => {
+    expect(parseVersion('v2.4.0+3')?.humanLabel).toBe('2.4.0 (сборка 3)');
+    expect(parseStableRelease({ tag_name: 'v2.4.0-rc.1', html_url: 'https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v2.4.0-rc.1', prerelease: true })).toBeNull();
+    expect(parseStableRelease({ tag_name: 'v2.4.0', html_url: 'https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v2.4.0', published_at: '2026-12-11T09:00:00Z' })?.version.semver).toBe('2.4.0');
   });
 });
 

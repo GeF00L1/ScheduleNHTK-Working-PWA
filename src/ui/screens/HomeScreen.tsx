@@ -26,9 +26,9 @@ import {
   resolveDayTimerStatus,
 } from '../../core/countdown';
 import { fullDateRu, hhmm } from '../../core/ruDates';
-import { collegeTime, dayKeyOf } from '../../core/tz';
+import { collegeTime, dayKeyOf, dayKeyPlus, collegeMidnightMsOfDayKey } from '../../core/tz';
 import type { Lesson } from '../../schedule/models';
-import { useApp, useDayLessons } from '../../state/AppContext';
+import { useApp, useDayLessons, useRangeLessons } from '../../state/AppContext';
 import { LessonDetailsDialog } from '../components/LessonDetailsDialog';
 import { DayLessonList } from '../components/LessonCard';
 import { LinearBadge, LinearSurface } from '../components/LinearUi';
@@ -57,6 +57,11 @@ export function HomeScreen() {
 
   useStaggerList(listRef, `${group ?? 'none'}-${todayKey}-${lessons.length}`);
 
+  const { lessons: later } = useRangeLessons(
+    group,
+    collegeMidnightMsOfDayKey(dayKeyPlus(todayKey, 1)),
+    collegeMidnightMsOfDayKey(dayKeyPlus(todayKey, 8)),
+  );
   const nextLesson = lessons.reduce<Lesson | null>((best, l) => {
     if (l.startMs > nowMs && (!best || l.startMs < best.startMs)) return l;
     return best;
@@ -272,6 +277,21 @@ export function HomeScreen() {
                       highlightNextStartMs={nextLesson?.startMs ?? null}
                       onSelectLesson={setSelectedLesson}
                     />
+                  )}
+                  {later.length > 0 && (
+                    <LinearSurface margin="16px var(--margin-h)" padding="16px">
+                      <strong>В следующие 7 дней</strong>
+                      {later.slice(0, 3).map((lesson, index) => {
+                        const date = collegeTime(lesson.startMs);
+                        return (
+                          <button className="upcoming-row" type="button" key={index}
+                            onClick={() => setSelectedLesson(lesson)}>
+                            <span>{date.day}.{String(date.month).padStart(2, '0')} · {hhmm(date.hour, date.minute)}</span>
+                            {lesson.subject} {lesson.roomsText && ' · ' + lesson.roomsText}
+                          </button>
+                        );
+                      })}
+                    </LinearSurface>
                   )}
                 </>
               )}

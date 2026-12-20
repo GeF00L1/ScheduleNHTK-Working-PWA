@@ -1,10 +1,13 @@
-/**
- * Проверка обновлений PWA и мобильных сборок на GitHub Releases.
- * Порт `lib/update/app_version.dart` и `lib/update/update_service.dart`.
- */
+/** Проверка стабильного релиза основного приложения и обновления Service Worker PWA. */
 
 import { AppConstants } from '../core/constants';
 import { pwaController } from '../pwa/pwaController';
+import { appDb } from '../storage/db';
+
+export const RELEASE_CHECK_INTERVAL_MS = 60 * 60_000;
+const RELEASE_CACHE_KEY = 'github-release:main-app:cache:v1';
+const RELEASE_ETAG_KEY = 'github-release:main-app:etag:v1';
+const RELEASE_CHECKED_KEY = 'github-release:main-app:checkedAt:v1';
 
 export interface ParsedVersion {
   major: number;
@@ -16,131 +19,129 @@ export interface ParsedVersion {
 }
 
 export function parseVersion(raw: string): ParsedVersion | null {
-  const m = raw.match(/v?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?/i);
+  const m = raw.trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?$/i);
   if (!m) return null;
   const major = Number(m[1]);
   const minor = Number(m[2]);
   const patch = Number(m[3]);
   const build = m[4] ? Number(m[4]) : 0;
   const semver = `${major}.${minor}.${patch}`;
-  const humanLabel = build > 0 ? `${semver} (сборка ${build})` : semver;
+  const humanLabel = m[4] ? `${semver} (сборка ${build})` : semver;
   return { major, minor, patch, build, semver, humanLabel };
 }
 
 export function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  return a.build - b.build;
+  return a.major - b.major || a.minor - b.minor || a.patch - b.patch || a.build - b.build;
 }
 
 export interface ReleaseAssetSummary {
   version: ParsedVersion;
   htmlUrl: string;
-  apkUrl?: string;
-  apkSizeLabel?: string;
-  ipaUrl?: string;
-  ipaSizeLabel?: string;
+  publishedAt: string | null;
   notes?: string;
 }
 
-function formatSizeMb(bytes: unknown): string | undefined {
-  if (typeof bytes !== 'number' || bytes <= 0) return undefined;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+export function parseStableRelease(value: unknown): ReleaseAssetSummary | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const item = value as Record<string, unknown>;
+  if (item.draft === true || item.prerelease === true) return null;
+  const version = parseVersion(String(item.tag_name ?? ''));
+  const htmlUrl = typeof item.html_url === 'string' ? item.html_url : '';
+  const url = (() => {
+    try { return new URL(htmlUrl); } catch { return null; }
+  })();
+  if (!version || !url || url.protocol !== 'https:' || url.hostname !== 'github.com') return null;
+  const publishedAt = typeof item.published_at === 'string' && Number.isFinite(Date.parse(item.published_at))
+    ? item.published_at
+    : null;
+  return {
+    version,
+    htmlUrl: url.toString(),
+    publishedAt,
+    notes: typeof item.body === 'string' && item.body.trim() ? item.body.trim() : undefined,
+  };
 }
 
-export async function checkAllUpdates(): Promise<{
+export interface ReleaseCheckResult {
   installedVersion: ParsedVersion;
   swUpdateReady: boolean;
   latestRelease: ReleaseAssetSummary | null;
   hasNewerRelease: boolean;
-}> {
-  const installedVersion =
-    parseVersion(AppConstants.appVersion) ?? {
-      major: 1,
-      minor: 5,
-      patch: 0,
-      build: 7,
-      semver: '1.5.0',
-      humanLabel: '1.5.0 (сборка 7)',
-    };
+  checkedAt: number;
+  fromCache: boolean;
+}
 
-  const swUpdateReady = await pwaController.checkForSwUpdate();
+function installedVersion(): ParsedVersion {
+  return parseVersion(AppConstants.appVersion) ?? {
+    major: 1,
+    minor: 5,
+    patch: 0,
+    build: 7,
+    semver: '1.5.0',
+    humanLabel: '1.5.0 (сборка 7)',
+  };
+}
 
-  let latestRelease: ReleaseAssetSummary | null = null;
-  try {
-    const res = await fetch(
-      `${AppConstants.githubApiBaseUrl}/repos/${AppConstants.githubOwner}/${AppConstants.githubRepo}/releases?per_page=5`,
-      {
-        headers: { Accept: 'application/vnd.github+json' },
-      },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as unknown;
-      if (Array.isArray(data)) {
-        for (const item of data) {
-          if (!item || typeof item !== 'object') continue;
-          const rec = item as Record<string, unknown>;
-          if (rec.draft === true) continue;
-          const v =
-            parseVersion(String(rec.tag_name ?? '')) ??
-            parseVersion(String(rec.name ?? ''));
-          if (!v) continue;
-
-          let apkUrl: string | undefined;
-          let apkSizeLabel: string | undefined;
-          let ipaUrl: string | undefined;
-          let ipaSizeLabel: string | undefined;
-          if (Array.isArray(rec.assets)) {
-            for (const a of rec.assets) {
-              if (!a || typeof a !== 'object') continue;
-              const asset = a as Record<string, unknown>;
-              const name = String(asset.name ?? '').toLowerCase();
-              const url = String(asset.browser_download_url ?? '');
-              if (name.endsWith('.apk') && url) {
-                apkUrl = url;
-                apkSizeLabel = formatSizeMb(asset.size);
-              } else if (name.endsWith('.ipa') && url) {
-                ipaUrl = url;
-                ipaSizeLabel = formatSizeMb(asset.size);
-              }
-            }
-          }
-
-          const candidate: ReleaseAssetSummary = {
-            version: v,
-            htmlUrl: String(rec.html_url ?? AppConstants.githubWebRepoUrl),
-            apkUrl,
-            apkSizeLabel,
-            ipaUrl,
-            ipaSizeLabel,
-            notes:
-              typeof rec.body === 'string' && rec.body.trim()
-                ? rec.body.trim()
-                : undefined,
-          };
-
-          if (
-            !latestRelease ||
-            compareVersions(candidate.version, latestRelease.version) > 0
-          ) {
-            latestRelease = candidate;
-          }
-        }
-      }
-    }
-  } catch {
-    // Отсутствие доступа к GitHub API не мешает работе PWA и Service Worker.
+async function fetchLatestRelease(force: boolean): Promise<{ release: ReleaseAssetSummary | null; checkedAt: number; fromCache: boolean }> {
+  const now = Date.now();
+  const [cacheRaw, checkedAtRaw, etag] = await Promise.all([
+    appDb.getSyncValue(RELEASE_CACHE_KEY),
+    appDb.getSyncValue(RELEASE_CHECKED_KEY),
+    appDb.getSyncValue(RELEASE_ETAG_KEY),
+  ]);
+  let cached: ReleaseAssetSummary | null = null;
+  try { if (cacheRaw && cacheRaw !== 'null') cached = parseStableRelease(JSON.parse(cacheRaw)); } catch { cached = null; }
+  const checkedAt = Number(checkedAtRaw ?? 0);
+  if (!force && now - checkedAt < RELEASE_CHECK_INTERVAL_MS) {
+    return { release: cached, checkedAt, fromCache: true };
   }
+  try {
+    const headers = new Headers({ Accept: 'application/vnd.github+json' });
+    if (etag) headers.set('If-None-Match', etag);
+    const response = await fetch(
+      `${AppConstants.githubApiBaseUrl}/repos/${AppConstants.githubOwner}/${AppConstants.githubRepo}/releases/latest`,
+      { headers },
+    );
+    if (response.status === 304) {
+      await appDb.setSyncValue(RELEASE_CHECKED_KEY, String(now));
+      return { release: cached, checkedAt: now, fromCache: false };
+    }
+    if (response.status === 404) {
+      await appDb.setSyncValue(RELEASE_CHECKED_KEY, String(now));
+      await appDb.setSyncValue(RELEASE_CACHE_KEY, 'null');
+      return { release: null, checkedAt: now, fromCache: false };
+    }
+    if (!response.ok) throw new Error(`GitHub API ${response.status}`);
+    const raw = await response.json();
+    const release = parseStableRelease(raw);
+    await Promise.all([
+      appDb.setSyncValue(RELEASE_CACHE_KEY, JSON.stringify(raw)),
+      appDb.setSyncValue(RELEASE_ETAG_KEY, response.headers.get('etag') ?? ''),
+      appDb.setSyncValue(RELEASE_CHECKED_KEY, String(now)),
+    ]);
+    return { release, checkedAt: now, fromCache: false };
+  } catch {
+    // Сеть/API недоступны: отдать последний сохранённый релиз без навязчивой ошибки.
+    await appDb.setSyncValue(RELEASE_CHECKED_KEY, String(now));
+    return { release: cached, checkedAt: now, fromCache: true };
+  }
+}
 
-  const hasNewerRelease = Boolean(
-    latestRelease && compareVersions(latestRelease.version, installedVersion) > 0,
-  );
-
+export async function checkAllUpdates(force = false): Promise<ReleaseCheckResult> {
+  const current = installedVersion();
+  const releaseResult = await fetchLatestRelease(force);
+  let swUpdateReady = false;
+  try {
+    swUpdateReady = await pwaController.checkForSwUpdate();
+  } catch {
+    swUpdateReady = pwaController.getStatus().swUpdateReady;
+  }
   return {
-    installedVersion,
+    installedVersion: current,
     swUpdateReady: swUpdateReady || pwaController.getStatus().swUpdateReady,
-    latestRelease,
-    hasNewerRelease,
+    latestRelease: releaseResult.release,
+    hasNewerRelease: Boolean(releaseResult.release && compareVersions(releaseResult.release.version, current) > 0),
+    checkedAt: releaseResult.checkedAt,
+    fromCache: releaseResult.fromCache,
   };
 }

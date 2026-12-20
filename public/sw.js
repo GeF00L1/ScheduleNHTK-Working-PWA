@@ -1,12 +1,11 @@
 /* Service Worker для PWA «Расписание НХТК» (v1.5.0+7) */
 const SW_VERSION = '1.5.0+7';
-const SHELL_CACHE = `nhtk-shell-manrope-${SW_VERSION}`;
+const SHELL_CACHE = `nhtk-shell-teachers-${SW_VERSION}`;
 const RUNTIME_CACHE = `nhtk-runtime-${SW_VERSION}`;
 const DATA_CACHE = `nhtk-schedule-data-${SW_VERSION}`;
 
 const PRECACHE_URLS = [
   './',
-  './index.html',
   './manifest.webmanifest',
   './fonts/Manrope.ttf',
   './icons/favicon.svg',
@@ -25,6 +24,16 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE).then(async (cache) => {
+      // Сохраняем также сборку Vite до первого запуска без сети.
+      const index = await fetch('./index.html', { cache: 'reload' });
+      if (!index.ok) throw new Error('Не удалось получить страницу приложения');
+      const html = await index.clone().text();
+      const assets = Array.from(
+        html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"/g),
+        match => match[1],
+      );
+      await cache.addAll(assets);
+      await cache.put('./index.html', index);
       await Promise.allSettled(
         PRECACHE_URLS.map((url) =>
           cache.add(new Request(url, { cache: 'reload' })),
@@ -40,7 +49,7 @@ self.addEventListener('activate', (event) => {
       const valid = new Set([SHELL_CACHE, RUNTIME_CACHE, DATA_CACHE]);
       const names = await caches.keys();
       await Promise.all(
-        names.map((name) => (valid.has(name) ? Promise.resolve() : caches.delete(name))),
+        names.filter(name => name.startsWith('nhtk-')).map((name) => (valid.has(name) ? Promise.resolve() : caches.delete(name))),
       );
       await self.clients.claim();
     })(),
@@ -105,7 +114,7 @@ self.addEventListener('fetch', (event) => {
         try {
           const fresh = await fetch(request);
           const cache = await caches.open(SHELL_CACHE);
-          cache.put('./index.html', fresh.clone());
+          if (fresh.ok) await cache.put('./index.html', fresh.clone());
           return fresh;
         } catch (_) {
           const cached =
@@ -147,7 +156,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Однодоменные статические ассеты (JS, CSS, шрифт Inter, иконки, локальные снапшоты):
+  // Однодоменные статические ассеты (JS, CSS, шрифт Manrope, иконки, локальные снапшоты):
   // Cache-First + фоновое обновление Stale-While-Revalidate
   if (url.origin === self.location.origin) {
     event.respondWith(

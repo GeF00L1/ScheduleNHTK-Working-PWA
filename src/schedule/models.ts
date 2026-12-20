@@ -22,6 +22,7 @@ export interface Lesson {
   timeText?: string | null;
   subject: string;
   subjectLink?: string | null;
+  groupName?: string | null;
   markers: string[];
   teachers: TeacherRef[];
   rooms: RoomRef[];
@@ -38,6 +39,7 @@ export function createLesson(init: {
   timeText?: string | null;
   subject: string;
   subjectLink?: string | null;
+  groupName?: string | null;
   markers?: string[];
   teachers?: TeacherRef[];
   rooms?: RoomRef[];
@@ -53,6 +55,7 @@ export function createLesson(init: {
     timeText: init.timeText ?? null,
     subject: init.subject,
     subjectLink: init.subjectLink ?? null,
+    groupName: init.groupName ?? null,
     markers,
     teachers,
     rooms,
