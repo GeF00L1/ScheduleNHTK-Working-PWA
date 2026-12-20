@@ -24,6 +24,7 @@ import {
   Moon,
   RefreshCw,
   Share2,
+  Send,
   Sun,
   Users,
 } from 'lucide-react';
@@ -467,6 +468,20 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
                 <ExternalLink size={14} style={{ color: 'var(--text-tertiary)' }} />
               }
             />
+            <div className="row-divider" />
+            <a
+              href="https://t.me/schedulenhtk"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}
+            >
+              <SettingsRow
+                icon={<Send size={15.5} />}
+                title="Telegram-канал"
+                subtitle="@schedulenhtk"
+                trailing={<ExternalLink size={14} style={{ color: 'var(--text-tertiary)' }} />}
+              />
+            </a>
             <div className="row-divider" />
             <SettingsRow
               icon={<Info size={15.5} />}

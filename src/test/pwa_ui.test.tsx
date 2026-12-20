@@ -196,6 +196,9 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     await waitFor(() => {
       expect(screen.getByText('Тема интерфейса')).toBeInTheDocument();
     });
+    const channel = screen.getByRole('link', { name: /Telegram-канал.*@schedulenhtk/ });
+    expect(channel).toHaveAttribute('href', 'https://t.me/schedulenhtk');
+    expect(channel).toHaveAttribute('target', '_blank');
     const themeTrigger = screen.getByLabelText('Тема интерфейса');
     fireEvent.click(themeTrigger);
     fireEvent.click(screen.getByRole('option', { name: 'Светлая' }));

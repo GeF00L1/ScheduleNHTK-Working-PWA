@@ -8,10 +8,10 @@ export const AppConstants = {
   /** Часовой пояс расписания колледжа (UTC+7). */
   scheduleTimezone: 'Asia/Novosibirsk',
 
-  /** Текущая версия приложения (синхронизирована с мобильной версией v1.6.2+11). */
-  appVersionName: '1.6.2',
-  appBuildNumber: 11,
-  appVersion: '1.6.2+11',
+  /** Текущая версия приложения (синхронизирована с мобильной версией v1.6.3+12). */
+  appVersionName: '1.6.3',
+  appBuildNumber: 12,
+  appVersion: '1.6.3+12',
 
   /** Репозитории GitHub проекта. */
   githubOwner: 'GeF00L1',
