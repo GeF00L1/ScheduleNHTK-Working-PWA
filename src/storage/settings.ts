@@ -158,7 +158,7 @@ export function applyThemeToDocument(themeOption: ThemeOption): 'dark' | 'light'
     document.documentElement.setAttribute('data-theme', resolved);
     const meta = document.getElementById('meta-theme-color');
     if (meta) {
-      meta.setAttribute('content', resolved === 'light' ? '#F7F8F9' : '#08090A');
+      meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
     }
   }
   return resolved;

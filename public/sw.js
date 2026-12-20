@@ -1,6 +1,6 @@
 /* Service Worker для PWA «Расписание НХТК» (v1.5.0+7) */
 const SW_VERSION = '1.5.0+7';
-const SHELL_CACHE = `nhtk-shell-${SW_VERSION}`;
+const SHELL_CACHE = `nhtk-shell-manrope-${SW_VERSION}`;
 const RUNTIME_CACHE = `nhtk-runtime-${SW_VERSION}`;
 const DATA_CACHE = `nhtk-schedule-data-${SW_VERSION}`;
 
@@ -8,7 +8,7 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './fonts/InterVariable.ttf',
+  './fonts/Manrope.ttf',
   './icons/favicon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

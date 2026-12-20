@@ -37,8 +37,8 @@ export function LessonCard({
   let borderColor: string | undefined;
   let stripeColor: string | undefined;
   if (state === 'current') {
-    borderColor = 'var(--status-live-border)';
-    stripeColor = 'var(--status-live)';
+    borderColor = 'var(--accent-border)';
+    stripeColor = 'var(--accent)';
   } else if (state === 'upcoming' && isNext) {
     borderColor = 'var(--accent-border)';
     stripeColor = 'var(--accent)';
@@ -46,25 +46,25 @@ export function LessonCard({
 
   const pairBg =
     state === 'current'
-      ? 'var(--status-live-subtle)'
+      ? 'var(--accent-subtle)'
       : isNext && state === 'upcoming'
         ? 'var(--accent-subtle)'
         : 'var(--elevated)';
 
   const pairBorder =
-    state === 'current' ? 'var(--status-live-border)' : 'var(--border-subtle)';
+    state === 'current' ? 'var(--accent-border)' : 'var(--border-subtle)';
 
   const pairFg =
     state === 'current'
-      ? 'var(--status-live)'
+      ? 'var(--accent)'
       : isNext && state === 'upcoming'
         ? 'var(--accent)'
         : 'var(--text-secondary)';
 
   return (
     <LinearSurface
-      margin="3px var(--margin-h, 16px)"
-      padding="10px 12px"
+      margin="6px var(--margin-h, 16px)"
+      padding="16px 12px"
       borderColor={borderColor}
       leftStripeColor={stripeColor}
       onClick={onClick}
@@ -125,7 +125,7 @@ export function LessonCard({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
             style={{
-              fontSize: '13.5px',
+              fontSize: '16px',
               fontWeight: 500,
               color: 'var(--text-primary)',
               lineHeight: 1.33,
@@ -167,7 +167,7 @@ export function LessonCard({
                 marginTop: '7px',
                 fontSize: '11px',
                 fontWeight: 500,
-                color: 'var(--status-live)',
+                color: 'var(--accent)',
               }}
             >
               <span
@@ -175,7 +175,7 @@ export function LessonCard({
                   width: '6px',
                   height: '6px',
                   borderRadius: '50%',
-                  background: 'var(--status-live)',
+                  background: 'var(--accent)',
                   flexShrink: 0,
                 }}
               />
@@ -282,7 +282,7 @@ export function BreakIndicator({
 
     return (
       <LinearSurface
-        margin="3px var(--margin-h, 16px)"
+        margin="6px var(--margin-h, 16px)"
         padding="9px 12px"
         borderColor="var(--status-warning-border)"
         leftStripeColor="var(--status-warning)"

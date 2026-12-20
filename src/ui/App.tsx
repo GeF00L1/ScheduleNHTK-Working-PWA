@@ -274,10 +274,12 @@ function MainShell() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
+                aria-label={item.shortLabel}
                 className={`bottom-bar-item ${active ? 'active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
               >
-                <span className="bar-icon">{item.icon(16.5)}</span>
+                <span className="bar-icon">{item.icon(23)}</span>
                 <span className="bottom-bar-label">{item.shortLabel}</span>
               </button>
             );

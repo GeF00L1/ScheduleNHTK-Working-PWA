@@ -17,7 +17,7 @@ export function LinearSurface({
   elevated = false,
   borderColor,
   leftStripeColor,
-  radius = 8,
+  radius,
   animItem = false,
   className = '',
   style,
@@ -46,7 +46,7 @@ export function LinearSurface({
 
   const boxStyle: CSSProperties = {
     margin,
-    borderRadius: `${radius}px`,
+    borderRadius: radius == null ? undefined : `${radius}px`,
     ...(borderColor ? { borderColor } : {}),
     ...style,
   };
