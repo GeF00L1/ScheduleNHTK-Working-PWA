@@ -46,13 +46,13 @@ export function ScheduleScreen() {
   const [selectedWeekKey, setSelectedWeekKey] = useState<string>(() => thisWeekKey);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [iconOnlySegments, setIconOnlySegments] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 330 : false,
+    typeof window !== 'undefined' ? window.innerWidth < 430 : false,
   );
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onResize = () => setIconOnlySegments(window.innerWidth < 330);
+    const onResize = () => setIconOnlySegments(window.innerWidth < 430);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -198,6 +198,27 @@ export function ScheduleScreen() {
             <ChevronRight size={16} />
           </button>
         </div>
+        {mode === 'day' && (
+          <div className="responsive-body week-strip" role="group" aria-label="Дни недели">
+            {['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'].map((label, index) => {
+              const key = dayKeyPlus(selectedWeekKey, index);
+              const date = collegeTime(collegeMidnightMsOfDayKey(key));
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={fullDateRu(date.weekday, date.day, date.month)}
+                  aria-pressed={key === selectedDayKey}
+                  aria-current={key === todayKey ? 'date' : undefined}
+                  onClick={() => setSelectedDayKey(key)}
+                >
+                  {label}
+                  <strong className="tabular">{date.day}</strong>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="screen-scroll" ref={scrollRef}>

@@ -166,6 +166,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       appDb.recentChanges(40),
     ]);
 
+    if (!mountedRef.current) return;
     const parsedMs = msStr ? Number.parseInt(msStr, 10) : NaN;
     setLastSync({
       ms: Number.isFinite(parsedMs) ? parsedMs : null,
@@ -216,6 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const outcome = await syncService.sync({ force: options.force });
         await reloadMetaFromDb();
+        if (!mountedRef.current) return outcome;
         setDbRevision((r) => r + 1);
 
         const prof = await appDb.profile();

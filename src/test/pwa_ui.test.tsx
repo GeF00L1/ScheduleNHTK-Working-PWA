@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appDb } from '../storage/db';
 import { NhtkSchedulePwaApp } from '../ui/App';
@@ -90,7 +90,14 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Неделя' })).toBeInTheDocument();
     });
+    const strip = screen.getByRole("group", { name: "Дни недели" });
+    const days = within(strip).getAllByRole("button");
+    expect(days).toHaveLength(7);
+    const otherDay = days.find(day => day.getAttribute("aria-pressed") === "false")!;
+    fireEvent.click(otherDay);
+    expect(otherDay).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole('tab', { name: 'Неделя' }));
+    expect(strip).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Неделя' })).toHaveAttribute(
       'aria-selected',
       'true',
