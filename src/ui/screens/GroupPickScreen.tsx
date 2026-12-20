@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
+  GraduationCap,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -148,6 +149,12 @@ export function GroupPickScreen({
           <h1 className="appbar-title">
             {fromSettings ? 'Смена группы' : 'Выбор группы'}
           </h1>
+          {!fromSettings && (
+            <button type="button" className="icon-btn" aria-label="Педагоги"
+              onClick={() => setActiveTab('teachers')}>
+              <GraduationCap size={20} />
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"

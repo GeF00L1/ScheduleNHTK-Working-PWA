@@ -58,7 +58,7 @@ export function ChangesModal({
   onClose,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const { recentChanges } = useApp();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -72,10 +72,11 @@ export function ChangesModal({
   return (
     <div
       style={{
-        position: 'fixed',
+        position: onClose ? 'fixed' : 'relative',
         inset: 0,
         zIndex: 85,
-        height: '100dvh',
+        height: onClose ? '100dvh' : '100%',
+        minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
         background: 'var(--bg)',
@@ -83,7 +84,7 @@ export function ChangesModal({
     >
       <header className="linear-appbar">
         <div className="linear-appbar-inner">
-          <button
+          {onClose && <button
             type="button"
             className="icon-btn"
             title="Назад"
@@ -91,7 +92,7 @@ export function ChangesModal({
             onClick={onClose}
           >
             <ChevronLeft size={17} />
-          </button>
+          </button>}
           <h1 className="appbar-title">История изменений</h1>
         </div>
       </header>

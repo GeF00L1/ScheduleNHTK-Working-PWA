@@ -99,14 +99,19 @@ class PwaController {
       return;
     }
 
+    let controlled = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!controlled) {
+        controlled = true;
+        return;
+      }
       if (refreshing) return;
       refreshing = true;
       window.location.reload();
     });
 
-    window.addEventListener('load', () => {
+    const register = () => {
       navigator.serviceWorker
         .register('./sw.js', { scope: './' })
         .then((reg) => {
@@ -135,7 +140,9 @@ class PwaController {
         .catch(() => {
           // В dev-среде без HTTPS или в тестах регистрация SW может быть недоступна.
         });
-    });
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
   }
 
   getStatus(): PwaStatus {

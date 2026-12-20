@@ -10,8 +10,8 @@ import {
   Calendar,
   CalendarDays,
   CircleAlert,
-  Download,
-  LayoutDashboard,
+  History,
+  GraduationCap,
   RefreshCw,
   SlidersHorizontal,
   WifiOff,
@@ -22,6 +22,8 @@ import {
   type NavTab,
 } from '../state/AppContext';
 import { LinearBadge, LinearSurface } from './components/LinearUi';
+import { AnnouncementBanner } from './components/AnnouncementBanner';
+import { ReleaseNoticeBanner } from './components/ReleaseNoticeBanner';
 import { useScreenTransition } from './motion';
 import { ChangesModal } from './screens/ChangesModal';
 import { GroupPickScreen } from './screens/GroupPickScreen';
@@ -29,6 +31,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { InstallTutorialScreen } from './screens/InstallTutorialScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { TeacherFlow } from './screens/TeacherScreens';
 
 const NAV_ITEMS: readonly {
   id: NavTab;
@@ -37,22 +40,22 @@ const NAV_ITEMS: readonly {
   icon: (size: number) => ReactNode;
 }[] = [
   {
-    id: 'home',
-    label: 'Главная',
-    shortLabel: 'Главная',
-    icon: (s) => <LayoutDashboard size={s} />,
-  },
-  {
     id: 'schedule',
     label: 'Расписание',
     shortLabel: 'Расписание',
     icon: (s) => <Calendar size={s} />,
   },
   {
-    id: 'install',
-    label: 'Как установить',
-    shortLabel: 'Установка',
-    icon: (s) => <Download size={s} />,
+    id: 'changes',
+    label: 'Изменения',
+    shortLabel: 'Изменения',
+    icon: (s) => <History size={s} />,
+  },
+  {
+    id: 'teachers',
+    label: 'Педагоги',
+    shortLabel: 'Педагоги',
+    icon: (s) => <GraduationCap size={s} />,
   },
   {
     id: 'settings',
@@ -76,6 +79,8 @@ function RootGate() {
     bootError,
     retryBoot,
     group,
+    activeTab,
+    setActiveTab,
     groupPickerModalOpen,
     closeGroupPickerModal,
     changesModalOpen,
@@ -166,13 +171,19 @@ function RootGate() {
 
   return (
     <>
-      {!group ? <GroupPickScreen /> : <MainShell />}
+      {group ? <MainShell /> : activeTab === 'teachers' ? (
+        <div className="app-shell"><main className="shell-main">
+          <TeacherFlow onBack={() => setActiveTab('schedule')} />
+        </main></div>
+      ) : <GroupPickScreen />}
 
       {groupPickerModalOpen && (
         <GroupPickScreen fromSettings onClose={closeGroupPickerModal} />
       )}
 
       <ChangesModal open={changesModalOpen} onClose={closeChangesModal} />
+      <AnnouncementBanner />
+      <ReleaseNoticeBanner />
 
       {toastMessage && (
         <div className="linear-toast" role="status" aria-live="polite">
@@ -231,7 +242,7 @@ function MainShell() {
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {item.label}
                 </span>
-                {item.id === 'install' && pwaStatus.canPromptInstall && !pwaStatus.isStandalone && (
+                {item.id === 'settings' && pwaStatus.canPromptInstall && !pwaStatus.isStandalone && (
                   <span
                     style={{
                       width: '6px',
@@ -259,8 +270,10 @@ function MainShell() {
 
       {/* Активный экран */}
       <main className="shell-main" ref={mainRef}>
+        {activeTab === 'changes' && <ChangesModal open />}
         {activeTab === 'home' && <HomeScreen />}
         {activeTab === 'schedule' && <ScheduleScreen />}
+        {activeTab === 'teachers' && <TeacherFlow onBack={() => setActiveTab('schedule')} />}
         {activeTab === 'install' && <InstallTutorialScreen />}
         {activeTab === 'settings' && <SettingsScreen />}
       </main>

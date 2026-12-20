@@ -47,6 +47,9 @@ export function LessonDetailsDialog({
       tabular: true,
     });
   }
+  if (lesson.groupName) {
+    rows.push({ icon: <User size={13.5} />, label: 'Группа', value: lesson.groupName });
+  }
   if (lesson.roomsText) {
     rows.push({
       icon: <DoorOpen size={13.5} />,
@@ -62,7 +65,7 @@ export function LessonDetailsDialog({
     });
   }
 
-  const courseHref = lesson.subjectLink
+  const courseHref = lesson.subjectLink && /^https?:\/\//i.test(lesson.subjectLink)
     ? normalizeUrlString(lesson.subjectLink)
     : null;
 

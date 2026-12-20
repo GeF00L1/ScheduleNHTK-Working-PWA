@@ -1,54 +1,39 @@
-/**
- * Карточка обновлений приложения в стиле Linear (веб-эквивалент `lib/ui/widgets/app_update_card.dart`):
- * проверяет как обновления Service Worker самой PWA, так и релизы в GitHub Releases
- * (включая прямые ссылки на Android APK и iOS IPA).
- */
-
 import { useState } from 'react';
-import {
-  CircleAlert,
-  Download,
-  ExternalLink,
-  Package,
-  PackageCheck,
-  RefreshCw,
-  Sparkles,
-} from 'lucide-react';
+import { CircleAlert, ExternalLink, Package, PackageCheck, RefreshCw, Sparkles } from 'lucide-react';
 import { AppConstants } from '../../core/constants';
 import { pwaController } from '../../pwa/pwaController';
 import { useApp } from '../../state/AppContext';
-import {
-  checkAllUpdates,
-  type ReleaseAssetSummary,
-} from '../../update/updateService';
+import { checkAllUpdates, type ReleaseAssetSummary } from '../../update/updateService';
 import { LinearSurface } from './LinearUi';
+
+type Phase = 'idle' | 'checking' | 'upToDate' | 'updateAvailable' | 'error';
+
+function formatPublishedAt(raw: string | null): string | null {
+  if (!raw) return null;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).format(date);
+}
 
 export function AppUpdateCard() {
   const { pwaStatus } = useApp();
-  const [phase, setPhase] = useState<'idle' | 'checking' | 'upToDate' | 'updateAvailable' | 'error'>(
-    pwaStatus.swUpdateReady ? 'updateAvailable' : 'idle',
-  );
+  const [phase, setPhase] = useState<Phase>(pwaStatus.swUpdateReady ? 'updateAvailable' : 'idle');
   const [latestRelease, setLatestRelease] = useState<ReleaseAssetSummary | null>(null);
   const [hasNewerRelease, setHasNewerRelease] = useState(false);
-
   const hasUpdate = pwaStatus.swUpdateReady || hasNewerRelease;
 
   async function handleCheck() {
     setPhase('checking');
-    try {
-      const res = await checkAllUpdates();
-      setLatestRelease(res.latestRelease);
-      setHasNewerRelease(res.hasNewerRelease);
-      if (res.swUpdateReady || res.hasNewerRelease) {
-        setPhase('updateAvailable');
-      } else {
-        setPhase('upToDate');
-      }
-    } catch {
+    const result = await checkAllUpdates(true);
+    if (!result.latestRelease && !result.swUpdateReady) {
       setPhase('error');
+      return;
     }
+    setLatestRelease(result.latestRelease);
+    setHasNewerRelease(result.hasNewerRelease);
+    setPhase(result.swUpdateReady || result.hasNewerRelease ? 'updateAvailable' : 'upToDate');
   }
 
+  const publishedAt = formatPublishedAt(latestRelease?.publishedAt ?? null);
   return (
     <LinearSurface
       margin="4px var(--margin-h, 16px)"
@@ -56,155 +41,54 @@ export function AppUpdateCard() {
       borderColor={hasUpdate ? 'var(--accent-border)' : undefined}
       leftStripeColor={hasUpdate ? 'var(--accent)' : undefined}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {phase === 'checking' ? (
-          <span className="spinner" />
-        ) : hasUpdate ? (
-          <Sparkles size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-        ) : phase === 'upToDate' ? (
-          <PackageCheck
-            size={18}
-            style={{ color: 'var(--status-live)', flexShrink: 0 }}
-          />
-        ) : phase === 'error' ? (
-          <CircleAlert
-            size={18}
-            style={{ color: 'var(--status-danger)', flexShrink: 0 }}
-          />
-        ) : (
-          <Package
-            size={18}
-            style={{ color: 'var(--text-secondary)', flexShrink: 0 }}
-          />
-        )}
-
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {phase === 'checking' ? <span className="spinner" /> : hasUpdate ? <Sparkles size={18} style={{ color: 'var(--accent)' }} /> : phase === 'upToDate' ? <PackageCheck size={18} style={{ color: 'var(--status-live)' }} /> : phase === 'error' ? <CircleAlert size={18} style={{ color: 'var(--status-danger)' }} /> : <Package size={18} style={{ color: 'var(--text-secondary)' }} />}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '13px', fontWeight: 600 }}>
-            Обновление приложения
-          </div>
-          <div
-            className="tabular"
-            style={{
-              fontSize: '12px',
-              color: 'var(--text-secondary)',
-              marginTop: '1px',
-            }}
-          >
-            Установлена версия {AppConstants.appVersionName} (сборка{' '}
-            {AppConstants.appBuildNumber})
+          <div style={{ fontSize: 13, fontWeight: 600 }}>Обновление приложения</div>
+          <div className="tabular" style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
+            PWA {AppConstants.appVersionName} (сборка {AppConstants.appBuildNumber})
           </div>
         </div>
       </div>
 
-      <div style={{ marginTop: '10px', fontSize: '12px' }}>
+      <div style={{ marginTop: 10, fontSize: 12 }}>
         {pwaStatus.swUpdateReady ? (
           <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-            Загружена новая веб-версия PWA — нажмите «Обновить сейчас», чтобы
-            применить изменения без потери сохранённого расписания.
-          </span>
-        ) : phase === 'checking' ? (
-          <span style={{ color: 'var(--text-secondary)' }}>
-            Проверяем обновления Service Worker и GitHub Releases…
-          </span>
-        ) : hasNewerRelease && latestRelease ? (
-          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-            Доступна новая сборка {latestRelease.version.humanLabel}
-          </span>
-        ) : phase === 'upToDate' ? (
-          <span style={{ color: 'var(--status-live)', fontWeight: 500 }}>
-            У вас установлена актуальная последняя версия приложения.
+            Доступно обновление веб-приложения. Service Worker и офлайн-кэш сохранены.
           </span>
         ) : phase === 'error' ? (
-          <span style={{ color: 'var(--status-danger)' }}>
-            Не удалось проверить сервер обновлений. Проверьте интернет-соединение.
-          </span>
+          <span role="alert">Не удалось проверить версию. Повторите позже.</span>
+        ) : phase === 'checking' ? (
+          <span style={{ color: 'var(--text-secondary)' }}>Проверяем стабильный релиз основного приложения…</span>
+        ) : hasNewerRelease && latestRelease ? (
+          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>Новая версия мобильного приложения {latestRelease.version.humanLabel}</span>
+        ) : phase === 'upToDate' ? (
+          <span style={{ color: 'var(--status-live)' }}>Новой стабильной версии пока нет.</span>
         ) : (
-          <span style={{ color: 'var(--text-secondary)' }}>
-            Проверьте выход новой версии PWA и свежих пакетов в один клик.
-          </span>
+          <span style={{ color: 'var(--text-secondary)' }}>Проверяется GitHub Releases основного репозитория; PWA обновляется через Service Worker.</span>
         )}
       </div>
 
-      {latestRelease?.notes && (
-        <div
-          style={{
-            marginTop: '8px',
-            padding: '10px',
-            borderRadius: '6px',
-            background: 'var(--elevated)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-secondary)',
-            fontSize: '12px',
-            whiteSpace: 'pre-line',
-            maxHeight: '110px',
-            overflowY: 'auto',
-          }}
-        >
-          {latestRelease.notes}
+      {latestRelease && hasNewerRelease && (
+        <div style={{ marginTop: 8, padding: 10, borderRadius: 6, background: 'var(--elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: 12 }}>
+          <div>Опубликован: {publishedAt ?? 'дата не указана'}</div>
+          {latestRelease.notes && <div style={{ marginTop: 6, whiteSpace: 'pre-line', maxHeight: 110, overflowY: 'auto' }}>{latestRelease.notes}</div>}
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '8px',
-          marginTop: '12px',
-        }}
-      >
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
         {pwaStatus.swUpdateReady && (
-          <button
-            type="button"
-            className="btn-filled"
-            onClick={() => pwaController.applySwUpdate()}
-          >
-            <Download size={14} />
-            <span>Обновить сейчас</span>
+          <button type="button" className="btn-filled" onClick={() => pwaController.applySwUpdate()}>
+            <RefreshCw size={14} /><span>Обновить веб-приложение</span>
           </button>
         )}
-
-        <button
-          type="button"
-          className="btn-outlined"
-          disabled={phase === 'checking'}
-          onClick={() => void handleCheck()}
-        >
-          {phase === 'checking' ? (
-            <span className="spinner" style={{ width: '13px', height: '13px' }} />
-          ) : (
-            <RefreshCw size={13.5} />
-          )}
-          <span>Проверить обновления</span>
+        <button type="button" className="btn-outlined" disabled={phase === 'checking'} onClick={() => void handleCheck()}>
+          {phase === 'checking' ? <span className="spinner" style={{ width: 13, height: 13 }} /> : <RefreshCw size={13.5} />}
+          <span>Проверить версию</span>
         </button>
-
-        {latestRelease?.apkUrl && (
-          <a
-            className="btn-text"
-            href={latestRelease.apkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={13.5} />
-            <span>
-              Android APK
-              {latestRelease.apkSizeLabel ? ` (${latestRelease.apkSizeLabel})` : ''}
-            </span>
-          </a>
-        )}
-
-        {latestRelease?.ipaUrl && (
-          <a
-            className="btn-text"
-            href={latestRelease.ipaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={13.5} />
-            <span>
-              iOS IPA
-              {latestRelease.ipaSizeLabel ? ` (${latestRelease.ipaSizeLabel})` : ''}
-            </span>
+        {hasNewerRelease && latestRelease && (
+          <a className="btn-text" href={latestRelease.htmlUrl} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={13.5} /><span>Открыть релиз {latestRelease.version.humanLabel}</span>
           </a>
         )}
       </div>

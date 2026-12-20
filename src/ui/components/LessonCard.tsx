@@ -5,7 +5,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Check, Clock, Coffee, DoorOpen, User } from 'lucide-react';
+import { Check, Clock, Coffee, DoorOpen, User, Users } from 'lucide-react';
 import {
   countdownText,
   formatDurationHm,
@@ -135,7 +135,7 @@ export function LessonCard({
             {lesson.subject}
           </div>
 
-          {(lesson.roomsText || lesson.teachersText || lesson.markers.length > 0) && (
+          {(lesson.groupName || lesson.roomsText || lesson.teachersText || lesson.markers.length > 0) && (
             <div
               style={{
                 display: 'flex',
@@ -145,6 +145,9 @@ export function LessonCard({
                 marginTop: '6px',
               }}
             >
+              {lesson.groupName && (
+                <MetaInline icon={<Users size={12.5} />} text={`Группа ${lesson.groupName}`} />
+              )}
               {lesson.roomsText && (
                 <MetaInline icon={<DoorOpen size={12.5} />} text={lesson.roomsText} />
               )}

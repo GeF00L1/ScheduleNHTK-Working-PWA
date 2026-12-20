@@ -53,9 +53,7 @@ export function LinearSurface({
 
   const innerStyle: CSSProperties = {
     padding,
-    paddingLeft: leftStripeColor
-      ? `calc(${typeof padding === 'number' ? `${padding}px` : padding.split(' ').pop() || '12px'} + 2.5px)`
-      : undefined,
+    ...(leftStripeColor ? { paddingInlineStart: `calc(${typeof padding === 'number' ? `${padding}px` : padding.split(' ').pop() || '12px'} + 2.5px)` } : {}),
   };
 
   return (

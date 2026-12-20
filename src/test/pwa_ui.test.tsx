@@ -38,6 +38,16 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
           }
         }
 
+        if (decoded.includes('преподаватели.html')) {
+          return new Response('<h1>Педагоги</h1><a href="teacher.html">Иванова Е. А.</a>',
+            { headers: { 'X-Schedule-Source': 'upstream-live' } });
+        }
+        if (decoded.includes('teacher.html')) {
+          return new Response(`<table class="расписание">
+            <tr class="заголовки"><td><div class="пара-заголовок"></div></td><td>Время</td><td>Группа</td><td>Предмет</td><td>Ауд.</td></tr>
+            <tr class="занятие" data-время="[1797916800000,1797922500000]"><td>3</td><td>12:20</td><td>18.09.24</td><td>Химия</td><td>205</td></tr>
+          </table>`, { headers: { 'X-Schedule-Source': 'upstream-live' } });
+        }
         if (decoded.includes('группы.html') || decoded.includes('gruppy.html')) {
           return new Response(fixtures.groups, {
             status: 200,
@@ -65,6 +75,20 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     cleanup();
   });
 
+  it('открывает педагога без выбора группы, показывает пары и возвращается к группам', async () => {
+    render(<NhtkSchedulePwaApp />);
+    fireEvent.click(await screen.findByLabelText('Педагоги'));
+    fireEvent.change(await screen.findByLabelText('Поиск преподавателя'), { target: { value: 'иван' } });
+    fireEvent.click(await screen.findByText('Иванова Е. А.'));
+    expect(await screen.findByText('Группа 18.09.24')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Неделя'));
+    expect(screen.getByText('Химия')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Сменить преподавателя'));
+    await screen.findByLabelText('Поиск преподавателя');
+    fireEvent.click(screen.getByLabelText('Назад'));
+    expect(await screen.findByText('Выбор группы')).toBeInTheDocument();
+  });
+
   it('проходит путь: выбор группы → Главная → Расписание → Как установить (Android/iPhone/ПК) → Настройки (смена темы)', async () => {
     const { unmount } = render(<NhtkSchedulePwaApp />);
 
@@ -78,6 +102,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     const groupTile = await screen.findByText('18.12.131');
     fireEvent.click(groupTile);
 
+    fireEvent.click(await screen.findByText('Сводка'));
     // 2. Главный экран: есть шапка с кнопкой синхронизации и карточка группы, нет лишних карточек
     await waitFor(() => {
       expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
@@ -104,7 +129,10 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     );
 
     // 4. Переход в раздел «Как установить приложение» и проверка всех трёх платформ
-    fireEvent.click(screen.getByText('Установка'));
+    fireEvent.click(screen.getAllByText('Изменения')[0]);
+    expect(screen.getByText('История изменений')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText('Настройки')[0]);
+    fireEvent.click(screen.getByText('Как установить приложение'));
     await waitFor(() => {
       expect(screen.getByText('Как установить приложение')).toBeInTheDocument();
     });
@@ -171,7 +199,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     const { unmount } = render(<NhtkSchedulePwaApp />);
 
     await waitFor(() => {
-      expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
+      expect(screen.getAllByText('18.12.131')[0]).toBeInTheDocument();
     });
     expect(
       screen.getByText('Офлайн-режим · показано сохранённое расписание'),

@@ -55,6 +55,13 @@
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
+      "name": "Педагоги",
+      "short_name": "Педагоги",
+      "description": "Расписание преподавателя",
+      "url": "./?tab=teachers",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Как установить",
       "short_name": "Установка",
       "description": "Инструкция по установке на главный экран",
