@@ -166,6 +166,7 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
 
       <div className="screen-scroll" ref={scrollRef}>
         <div className="responsive-body">
+          <StudyAssistant />
           <SectionTitle title="Учебная группа" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
             <SettingsRow
@@ -663,5 +664,51 @@ function NotifToggleRow({
         }
       />
     </>
+  );
+}
+
+function StudyAssistant() {
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+
+  async function ask() {
+    if (busy || !question.trim()) return;
+    setBusy(true);
+    setResult('Думаю…');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: question.trim() }),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      const message = response.ok ? data.answer : data.error;
+      setResult(typeof message === 'string' ? message : 'Нет ответа.');
+    } catch {
+      setResult('Не удалось получить ответ. Проверьте соединение.');
+    } finally {
+      clearTimeout(timer);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <LinearSurface margin="4px var(--margin-h, 16px)" padding={16} animItem>
+      <details>
+        <summary style={{ cursor: 'pointer' }}>НХТК AI · Помощь с учёбой</summary>
+        <p>Каждый вопрос отправляется отдельно в Groq. Не указывай личные данные. ИИ может ошибаться и не видит расписание.</p>
+        <textarea aria-label="Вопрос по учёбе" rows={3} maxLength={600}
+          style={{ width: '100%', boxSizing: 'border-box', fontSize: 16, padding: 8 }}
+          placeholder="Объясни интегралы простыми словами"
+          value={question} disabled={busy} onChange={e => setQuestion(e.target.value)} />
+        <button type="button" className="btn-outlined" disabled={busy || !question.trim()}
+          onClick={ask}>Спросить</button>
+        <div role="status" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{result}</div>
+      </details>
+    </LinearSurface>
   );
 }
