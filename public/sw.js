@@ -6,6 +6,7 @@ const DATA_CACHE = 'nhtk-schedule-data-1.5.0+7'; // Сохраняем данн�
 
 const PRECACHE_URLS = [
   './',
+  './map.html',
   './manifest.webmanifest',
   './fonts/Manrope.ttf',
   './icons/favicon.svg',
@@ -108,6 +109,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Навигационные запросы (SPA): Network-First с мгновенным откатом к кешированному index.html
+  if (url.origin === self.location.origin && url.pathname === new URL('./map.html', self.registration.scope).pathname) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          const cache = await caches.open(SHELL_CACHE);
+          await cache.put('./map.html', response.clone());
+        }
+        return response;
+      } catch {
+        return (await caches.match('./map.html')) || new Response('Редактор ещё не загружен', { status: 503 });
+      }
+    })());
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {

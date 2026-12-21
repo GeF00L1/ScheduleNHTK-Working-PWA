@@ -17,6 +17,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Map as MapIcon,
   Globe,
   History,
   Info,
@@ -434,6 +435,14 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
 
           <SectionTitle title="Данные и справка" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
+            <SettingsRow
+              icon={<MapIcon size={15.5} />}
+              title="Карта НХТК"
+              subtitle="Редактор этажей · личный черновик"
+              onClick={() => window.location.assign('./map.html')}
+              trailing={<ChevronRight size={14} style={{ color: 'var(--text-tertiary)' }} />}
+            />
+            <div className="row-divider" />
             <SettingsRow
               icon={<History size={15.5} />}
               title="История изменений расписания"

@@ -3,7 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/schedule", "destination": "/api/schedule" },
-    { "source": "/((?!api/|assets/|icons/|fonts/|splash/|snapshots/|sw\\.js|manifest\\.webmanifest).*)", "destination": "/index.html" }
+    { "source": "/((?!map[.]html|api/|assets/|icons/|fonts/|splash/|snapshots/|sw\\.js|manifest\\.webmanifest).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
