@@ -8,6 +8,7 @@
 import { useRef, type ReactNode } from 'react';
 import {
   Calendar,
+  Sparkles,
   CalendarDays,
   CircleAlert,
   History,
@@ -28,6 +29,7 @@ import { useScreenTransition } from './motion';
 import { ChangesModal } from './screens/ChangesModal';
 import { GroupPickScreen } from './screens/GroupPickScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { AssistantScreen } from './screens/AssistantScreen';
 import { InstallTutorialScreen } from './screens/InstallTutorialScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -56,6 +58,9 @@ const NAV_ITEMS: readonly {
     label: 'Педагоги',
     shortLabel: 'Педагоги',
     icon: (s) => <GraduationCap size={s} />,
+  },
+  {
+    id: 'ai', label: 'НХТК AI', shortLabel: 'AI', icon: (s) => <Sparkles size={s} />,
   },
   {
     id: 'settings',
@@ -276,6 +281,7 @@ function MainShell() {
         {activeTab === 'schedule' && <ScheduleScreen />}
         {activeTab === 'teachers' && <TeacherFlow onBack={() => setActiveTab('schedule')} />}
         {activeTab === 'install' && <InstallTutorialScreen />}
+        {activeTab === 'ai' && <AssistantScreen />}
         {activeTab === 'settings' && <SettingsScreen updates={updates} />}
       </main>
 

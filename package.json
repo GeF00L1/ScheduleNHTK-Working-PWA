@@ -1,6 +1,6 @@
 {
   "name": "nhtk-schedule-pwa",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "Расписание НХТК им. Д. И. Менделеева — полноценное Progressive Web App (Manrope, Lucide Icons, Anime.js)",
@@ -17,7 +17,8 @@
     "idb": "^8.0.2",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

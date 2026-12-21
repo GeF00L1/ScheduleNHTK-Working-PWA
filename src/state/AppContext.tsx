@@ -32,7 +32,7 @@ import {
 } from '../storage/settings';
 import { SyncService, type SyncOutcome } from '../storage/syncService';
 
-export type NavTab = 'home' | 'changes' | 'teachers' | 'schedule' | 'install' | 'settings';
+export type NavTab = 'ai' | 'home' | 'changes' | 'teachers' | 'schedule' | 'install' | 'settings';
 
 export interface LastSyncInfo {
   ms: number | null;
@@ -95,7 +95,7 @@ function resolveInitialTab(): NavTab {
   if (typeof window === 'undefined') return 'schedule';
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
-  if (tab === 'changes' || tab === 'teachers' || tab === 'schedule' || tab === 'install' || tab === 'settings' || tab === 'home') {
+  if (tab === 'ai' || tab === 'changes' || tab === 'teachers' || tab === 'schedule' || tab === 'install' || tab === 'settings' || tab === 'home') {
     return tab;
   }
   return 'schedule';
