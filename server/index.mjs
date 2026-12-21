@@ -1,3 +1,4 @@
+import assistant from "../api/assistant.js";
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +33,7 @@ function sendCorsHeaders(res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (req.url?.split("?")[0] === "/api/assistant") return assistant(req, res);
   sendCorsHeaders(res);
 
   if (req.method === 'OPTIONS') {

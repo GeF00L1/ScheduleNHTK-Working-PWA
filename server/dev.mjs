@@ -1,3 +1,4 @@
+import assistant from "../api/assistant.js";
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fetchUpstreamSchedule } from './proxyCore.mjs';
@@ -5,6 +6,7 @@ import { fetchUpstreamSchedule } from './proxyCore.mjs';
 const API_PORT = 8787;
 
 const apiServer = http.createServer(async (req, res) => {
+  if (req.url?.split("?")[0] === "/api/assistant") return assistant(req, res);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');

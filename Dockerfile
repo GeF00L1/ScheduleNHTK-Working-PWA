@@ -13,5 +13,6 @@ ENV PORT=8080
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
+COPY --from=builder /app/api ./api
 EXPOSE 8080
 CMD ["node", "server/index.mjs"]
