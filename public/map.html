@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Карта НХТК · Редактор</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f5fc;
+      --panel: white;
+      --ink: #171e32;
+      --sub: #566481;
+      --line: #dce2f0;
+      --accent: #4056b4;
+      --tint: #e1e8ff;
+      --mint: #cff5e7;
+      --gold: #ffeac5;
+      --path: #c4cfe4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #101218;
+        --panel: #1c202b;
+        --ink: #f5f5fa;
+        --sub: #acb5cb;
+        --line: #30394b;
+        --accent: #b9c4ff;
+        --tint: #2d3b70;
+        --mint: #154e48;
+        --gold: #654825;
+        --path: #465675;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        15px system-ui,
+        sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header,
+    footer,
+    dialog {
+      background: var(--panel);
+      color: var(--ink);
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding: calc(8px + env(safe-area-inset-top)) 12px 9px;
+    }
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 800px;
+      margin: auto;
+    }
+    nav {
+      overflow: auto;
+      margin-top: 9px;
+      scrollbar-width: none;
+    }
+    h1,
+    h2 {
+      font-size: 19px;
+      margin: 0;
+      letter-spacing: -0.5px;
+    }
+    small,
+    #hint,
+    p {
+      color: var(--sub);
+      font-size: 13px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid transparent;
+      border-radius: 14px;
+      min-height: 42px;
+      padding: 8px 12px;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+    button:active {
+      opacity: 0.68;
+    }
+    button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    button[aria-pressed='true'],
+    .primary {
+      background: var(--accent);
+      color: var(--panel);
+    }
+    nav button,
+    .icon {
+      flex: none;
+      min-width: 42px;
+      font-size: 18px;
+      padding: 6px;
+    }
+    .grow {
+      flex: 1;
+    }
+    main {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+    }
+    #board {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #start {
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(82%, 340px);
+      text-align: center;
+      pointer-events: none;
+    }
+    #start svg {
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    #zoom {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #zoom button,
+    #count {
+      background: var(--panel);
+      box-shadow: 0 3px 15px #10193210;
+      border: 1px solid var(--line);
+    }
+    #count {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 12px;
+      color: var(--sub);
+      border-radius: 22px;
+      min-height: 34px;
+    }
+    footer {
+      padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+      border-radius: 22px 22px 0 0;
+      border: 1px solid var(--line);
+    }
+    #hint {
+      text-align: center;
+      margin: 0 auto 10px;
+      max-width: 640px;
+    }
+    #tools button {
+      flex: 1;
+      font-size: clamp(10px, 2.75vw, 13px);
+      padding: 9px 0;
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+    }
+    #tools svg,
+    .ico {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    dialog {
+      border: 0;
+      border-radius: 24px;
+      width: min(94vw, 460px);
+      padding: 18px;
+      max-height: 86dvh;
+      overflow: auto;
+    }
+    dialog::backdrop {
+      background: #02091d78;
+    }
+    dialog input,
+    dialog select {
+      font-size: 16px;
+      width: 100%;
+      margin: 6px 0 12px;
+    }
+    dialog .row {
+      margin-bottom: 12px;
+    }
+    dialog button {
+      font-size: 14px;
+    }
+    #catalog {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-height: 38dvh;
+      overflow: auto;
+      padding: 2px;
+    }
+    #catalog button {
+      padding: 6px 2px;
+    }
+    #catalog small {
+      display: block;
+      font-size: 10px;
+    }
+    #files button:not(.icon) {
+      display: block;
+      width: 100%;
+      margin: 8px auto;
+    }
+    .danger {
+      color: #df525b;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-height: 470px) {
+      header {
+        padding: 4px;
+      }
+      nav {
+        margin-top: 3px;
+      }
+      footer {
+        padding: 4px;
+      }
+      #hint {
+        margin-bottom: 3px;
+      }
+      #tools button {
+        padding: 3px;
+        gap: 1px;
+      }
+      #start svg,
+      #start p {
+        display: none;
+      }
+    }
+  </style>
+  <header>
+    <div class="row">
+      <div class="grow">
+        <h1>Карта НХТК</h1>
+        <small id="status">Черновик</small>
+      </div>
+      <button class="icon" id="undo" aria-label="Отменить">↶</button
+      ><button class="icon" id="redo" aria-label="Вернуть">↷</button
+      ><button class="icon" id="menu" aria-label="Файл и помощь">•••</button>
+    </div>
+    <nav id="floors" aria-label="Этажи"></nav>
+  </header>
+  <main>
+    <svg id="board" aria-label="План этажа" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse" x="-10" y="-10">
+          <circle cx="10" cy="10" r="1.25" fill="var(--sub)" opacity=".4" />
+        </pattern>
+      </defs>
+      <g id="world">
+        <rect x="-30000" y="-30000" width="60000" height="60000" fill="url(#dots)" />
+        <g id="items"></g>
+      </g>
+    </svg>
+    <div id="start">
+      <svg viewBox="0 0 24 24" class="ico" style="width: 46px; height: 46px">
+        <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" />
+      </svg>
+      <h2>Начни с ориентира</h2>
+      <p>Добавь вход, лестницу или знакомую аудиторию. Неизвестные участки можно оставить пустыми.</p>
+    </div>
+    <button id="count"></button>
+    <div id="zoom">
+      <button class="icon" id="plus" aria-label="Приблизить">+</button
+      ><button class="icon" id="fit" aria-label="Весь этаж">⊡</button
+      ><button class="icon" id="minus" aria-label="Отдалить">−</button>
+    </div>
+  </main>
+  <footer>
+    <div id="hint" role="status"></div>
+    <div class="row" id="tools"></div>
+  </footer>
+  <dialog id="pick">
+    <div class="row">
+      <h2 class="grow">Аудитории</h2>
+      <button class="icon" data-close>×</button>
+    </div>
+    <input id="search" placeholder="Номер или название" maxlength="36" aria-label="Поиск аудитории" />
+    <div id="catalog"></div>
+    <p>Все этажи · нажми на размещённый кабинет, чтобы найти его на плане.</p>
+    <button id="custom" class="primary">Свой кабинет</button>
+  </dialog>
+  <dialog id="edit">
+    <div class="row">
+      <h2 class="grow" id="title"></h2>
+      <button class="icon" data-close>×</button>
+    </div>
+    <form id="properties">
+      <div id="details">
+        <label>Название<input id="name" maxlength="36" autocomplete="off" /></label>
+        <div class="row">
+          <label class="grow">Ширина<input type="number" min="2" max="25" id="width" required /></label
+          ><label class="grow">Глубина<input type="number" min="2" max="25" id="height" required /></label>
+        </div>
+        <small id="stairsNote">Для одной лестницы используй одинаковое название на разных этажах.</small>
+      </div>
+      <label>Этаж<select id="level"></select></label>
+      <div class="row">
+        <button type="button" id="remove" class="danger">Удалить</button
+        ><button class="primary grow" id="apply">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="files">
+    <div class="row">
+      <h2 class="grow">Мой черновик</h2>
+      <button class="icon" data-close>×</button>
+    </div>
+    <button class="primary" id="save">Скачать карту · JSON</button
+    ><button id="load">Загрузить карту · JSON</button
+    ><input type="file" accept=".json,application/json" id="file" hidden />
+    <button id="drop">Убрать последний пустой этаж</button>
+    <p>
+      Пять этажей заданы предварительно. Добавляй этажи кнопкой «+» в верхнем ряду. Номера взяты из списка
+      аудиторий НХТК. Этаж и положение задаёшь ты.
+    </p>
+    <p>
+      Выбери объект, затем коснись сетки. Коридор рисуется по точкам. В режиме «Выбор» перетаскивай объекты,
+      касайся для правки. Масштаб меняется двумя пальцами. Кнопка ⊡ показывает весь этаж.
+    </p>
+    <p>
+      Данные остаются в этом браузере. Скачай JSON для резервной копии или переноса на другое устройство.
+      Черновик не предназначен для эвакуации.
+    </p>
+  </dialog>
+  <script>
+    'use strict';
+    // Source: расписание.нхтк.рф/аудитории.html (excluding remote classes).
+    const rooms = [
+      '104',
+      '110',
+      '202',
+      '203',
+      '204',
+      '205',
+      '206',
+      '207',
+      '302',
+      '303',
+      '304',
+      '305',
+      '309',
+      '401',
+      '403',
+      '404',
+      '407',
+      '501',
+      '502',
+      '503',
+      '504',
+      '505',
+      '507',
+      '508',
+      'к-410',
+      'к-411',
+      'маст',
+      'с/з',
+    ];
+    const $ = (id) => document.getElementById(id),
+      board = $('board'),
+      key = 'nhtk.map.v1';
+    const tools = [
+      ['Выбор', 'M4 3l16 9-7 2-3 7z'],
+      ['Кабинет', 'M4 21V4h16v17M2 21h20M15 12h1'],
+      ['Коридор', 'M3 4h5v12h13v5H3z'],
+      ['Лестница', 'M2 20h5v-5h5v-5h5V5h5'],
+      ['Место', 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0a2 2 0 1 1 4 0'],
+    ];
+    // All coordinates and dimensions are in cells of the same floor grid.
+    let plan = { version: 1, floors: 5, objects: [] },
+      floor = 1,
+      mode = 0,
+      pending = null,
+      anchor = null,
+      editing = null;
+    const past = [],
+      future = [],
+      points = new Map();
+    let z = 1,
+      cx = 0,
+      cy = 0,
+      drag = null,
+      pinch = null;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const here = () => plan.objects.filter((o) => o.floor === floor);
+    const findRoom = (n) =>
+      plan.objects.find((o) => o.type === 1 && o.name.toLowerCase() === n.toLowerCase());
+    function valid(p) {
+      const num = (n) => Number.isInteger(n) && Math.abs(n) <= 1000;
+      const size = (n) => Number.isInteger(n) && n >= 2 && n <= 25;
+      return (
+        p?.version === 1 &&
+        Number.isInteger(p.floors) &&
+        p.floors > 0 &&
+        p.floors <= 30 &&
+        Array.isArray(p.objects) &&
+        p.objects.length <= 3000 &&
+        p.objects.every(
+          (o) =>
+            o &&
+            Number.isInteger(o.floor) &&
+            o.floor > 0 &&
+            o.floor <= p.floors &&
+            num(o.x) &&
+            num(o.y) &&
+            (o.type === 2
+              ? num(o.b) && num(o.c)
+              : [1, 3, 4].includes(o.type) &&
+                typeof o.name === 'string' &&
+                o.name.trim() &&
+                o.name.length <= 36 &&
+                size(o.w) &&
+                size(o.h)),
+        )
+      );
+    }
+    try {
+      const data = JSON.parse(localStorage.getItem(key));
+      if (valid(data)) plan = data;
+      $('status').textContent = 'Черновик на устройстве';
+    } catch {
+      $('status').textContent = 'Сохраняй через JSON';
+    }
+    function persist() {
+      try {
+        localStorage.setItem(key, JSON.stringify(plan));
+        $('status').textContent = 'Сохранено на устройстве';
+      } catch {
+        $('status').textContent = 'Скачай JSON через •••';
+      }
+    }
+    function record(before) {
+      past.push(before);
+      if (past.length > 50) past.shift();
+      future.length = 0;
+      persist();
+      draw();
+    }
+    function change(fn) {
+      const before = JSON.stringify(plan);
+      fn();
+      record(before);
+    }
+    function reverse(from, to) {
+      if (!from.length) return;
+      to.push(JSON.stringify(plan));
+      plan = JSON.parse(from.pop());
+      floor = Math.min(floor, plan.floors);
+      persist();
+      select();
+      fit();
+    }
+    function select(type = 0, obj = null) {
+      mode = type;
+      pending = obj;
+      anchor = null;
+      draw();
+    }
+    function go(n) {
+      floor = n;
+      select();
+      fit();
+      $('floors')
+        .querySelector('[aria-pressed=true]')
+        .scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function button(text, action) {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.onclick = action;
+      return b;
+    }
+    function transform() {
+      $('world').setAttribute(
+        'transform',
+        'translate(' +
+          board.clientWidth / 2 +
+          ' ' +
+          board.clientHeight / 2 +
+          ') scale(' +
+          z +
+          ') translate(' +
+          -cx +
+          ' ' +
+          -cy +
+          ')',
+      );
+    }
+    function fit() {
+      const x = [],
+        y = [];
+      for (const o of here()) {
+        x.push(o.x, o.type === 2 ? o.b : o.x + o.w);
+        y.push(o.y, o.type === 2 ? o.c : o.y + o.h);
+      }
+      if (!x.length) {
+        cx = cy = 0;
+        z = 1;
+      } else {
+        const a = Math.min(...x),
+          b = Math.max(...x),
+          c = Math.min(...y),
+          d = Math.max(...y);
+        cx = (a + b) * 10;
+        cy = (c + d) * 10;
+        z = clamp(
+          Math.min(
+            (board.clientWidth - 80) / ((b - a || 1) * 20),
+            (board.clientHeight - 110) / ((d - c || 1) * 20),
+          ),
+          0.12,
+          1.4,
+        );
+      }
+      transform();
+    }
+    function shape(tag, attrs, parent = $('items')) {
+      const el = document.createElementNS(board.namespaceURI, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.append(el);
+      return el;
+    }
+    function paint() {
+      $('items').replaceChildren();
+      const objects = here().sort((a, b) => Number(b.type === 2) - Number(a.type === 2));
+      for (const o of objects) {
+        const g = shape('g', {});
+        g.object = o;
+        if (o.type === 2) {
+          shape(
+            'line',
+            {
+              x1: o.x * 20,
+              y1: o.y * 20,
+              x2: o.b * 20,
+              y2: o.c * 20,
+              stroke: 'var(--path)',
+              'stroke-width': 24,
+              'stroke-linecap': 'round',
+            },
+            g,
+          );
+          for (const [x, y] of [
+            [o.x, o.y],
+            [o.b, o.c],
+          ])
+            shape('circle', { cx: x * 20, cy: y * 20, r: 4, fill: 'var(--sub)' }, g);
+        } else {
+          const x = o.x * 20,
+            y = o.y * 20,
+            w = o.w * 20,
+            h = o.h * 20;
+          shape(
+            'rect',
+            {
+              x: x + 1,
+              y: y + 1,
+              width: w - 2,
+              height: h - 2,
+              rx: 9,
+              fill: o.type === 1 ? 'var(--tint)' : o.type === 3 ? 'var(--gold)' : 'var(--mint)',
+              stroke: 'var(--sub)',
+            },
+            g,
+          );
+          const label = shape(
+            'text',
+            {
+              x: x + w / 2,
+              y: y + h / 2 + 5,
+              'text-anchor': 'middle',
+              'font-size': 14,
+              'font-weight': 650,
+              fill: 'var(--ink)',
+            },
+            g,
+          );
+          label.textContent = o.name;
+          if (label.getComputedTextLength() > w - 10) {
+            label.setAttribute('textLength', w - 10);
+            label.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+          }
+        }
+      }
+      if (anchor) shape('circle', { cx: anchor.x * 20, cy: anchor.y * 20, r: 8, fill: 'var(--accent)' });
+      transform();
+    }
+    function draw() {
+      $('undo').disabled = !past.length;
+      $('redo').disabled = !future.length;
+      const nav = $('floors'),
+        left = nav.scrollLeft;
+      nav.replaceChildren();
+      for (let n = 1; n <= plan.floors; n++) {
+        const b = button(String(n), () => go(n));
+        b.setAttribute('aria-pressed', n === floor);
+        b.title = 'Этаж ' + n;
+        nav.append(b);
+      }
+      const add = button('+', () => {
+        change(() => plan.floors++);
+        go(plan.floors);
+      });
+      add.title = 'Добавить этаж';
+      add.disabled = plan.floors >= 30;
+      nav.append(add);
+      nav.scrollLeft = left;
+      $('count').textContent =
+        'Этаж ' + floor + '  ·  ' + rooms.filter(findRoom).length + ' из ' + rooms.length + ' ауд. на карте';
+      $('start').hidden = here().length > 0 || mode !== 0;
+      $('hint').textContent = pending
+        ? 'Коснись сетки, чтобы поставить «' + pending.name + '»'
+        : mode === 2
+          ? anchor
+            ? 'Отметь следующую точку или нажми «Готово»'
+            : 'Коснись начала коридора'
+          : 'Тяни для перемещения · нажми для правки';
+      $('tools').replaceChildren();
+      tools.forEach(([name, path], i) => {
+        const b = button('', () => {
+          if (i === 0 || mode === i) select();
+          else if (i === 1) catalog();
+          else if (i === 2) select(2);
+          else edit(null, i);
+        });
+        b.setAttribute('aria-pressed', mode === i);
+        const icon = shape('svg', { viewBox: '0 0 24 24' }, b);
+        shape('path', { d: path }, icon);
+        b.append(mode === i && i ? (i === 2 ? 'Готово' : 'Отмена') : name);
+        $('tools').append(b);
+      });
+      paint();
+    }
+    function catalog() {
+      $('search').value = '';
+      filter();
+      $('pick').showModal();
+    }
+    function filter() {
+      const q = $('search').value.trim().toLowerCase();
+      $('catalog').replaceChildren();
+      const all = new Set([...rooms, ...plan.objects.filter((o) => o.type === 1).map((o) => o.name)]);
+      for (const name of all) {
+        if (!name.toLowerCase().includes(q)) continue;
+        const o = findRoom(name);
+        const b = button(name, () => {
+          $('pick').close();
+          if (o) {
+            go(o.floor);
+            cx = (o.x + o.w / 2) * 20;
+            cy = (o.y + o.h / 2) * 20;
+            z = 1.5;
+            transform();
+          } else select(1, { type: 1, name, w: 4, h: 3 });
+        });
+        if (o) {
+          const mark = document.createElement('small');
+          mark.textContent = 'Этаж ' + o.floor;
+          b.append(mark);
+        }
+        $('catalog').append(b);
+      }
+    }
+    function edit(o, type = o.type) {
+      editing = o;
+      $('title').textContent = tools[type][0];
+      $('details').hidden = type === 2;
+      $('stairsNote').hidden = type !== 3;
+      $('name').value = o?.name ?? (type === 3 ? 'Лестница А' : type === 1 ? $('search').value : '');
+      $('name').placeholder = type === 4 ? 'Вход, столовая…' : 'Название';
+      $('name').required = type !== 2;
+      $('width').value = o?.w ?? (type === 1 ? 4 : 6);
+      $('height').value = o?.h ?? 3;
+      $('level').replaceChildren();
+      for (let i = 1; i <= plan.floors; i++) $('level').add(new Option('Этаж ' + i, i));
+      $('level').value = floor;
+      $('remove').hidden = !o;
+      $('apply').textContent = o ? 'Сохранить' : 'Поставить на плане';
+      $('properties').onsubmit = (e) => {
+        e.preventDefault();
+        const name = $('name').value.trim(),
+          level = +$('level').value;
+        if (type !== 2 && !name) return;
+        if (type === 1 && findRoom(name) && findRoom(name) !== o) return alert('Кабинет уже есть на карте.');
+        const data = type === 2 ? {} : { type, name, w: +$('width').value, h: +$('height').value };
+        $('edit').close();
+        if (o) {
+          change(() => Object.assign(o, data, { floor: level }));
+          go(level);
+        } else {
+          if (floor !== level) go(level);
+          select(type, data);
+        }
+      };
+      $('edit').showModal();
+    }
+    function tap(x, y, o) {
+      if (mode === 0) {
+        if (o) edit(o);
+        return;
+      }
+      if (plan.objects.length >= 3000) return alert('Достигнут предел карты');
+      if (mode === 2) {
+        const a = anchor;
+        anchor = { x, y };
+        if (!a || (a.x === x && a.y === y)) return draw();
+        change(() => plan.objects.push({ type: 2, floor, x: a.x, y: a.y, b: x, c: y }));
+      } else if (pending) {
+        const obj = { ...pending, floor, x: x - Math.floor(pending.w / 2), y: y - Math.floor(pending.h / 2) };
+        change(() => plan.objects.push(obj));
+        select();
+      }
+    }
+    function local(e) {
+      const r = board.getBoundingClientRect();
+      return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 };
+    }
+    function zoom(value, p = { x: 0, y: 0 }) {
+      const next = clamp(value, 0.12, 4);
+      cx += p.x * (1 / z - 1 / next);
+      cy += p.y * (1 / z - 1 / next);
+      z = next;
+      transform();
+    }
+    function pair() {
+      const [a, b] = points.values();
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    }
+    board.onpointerdown = (e) => {
+      if (points.size >= 2) return;
+      const p = local(e);
+      points.set(e.pointerId, p);
+      board.setPointerCapture(e.pointerId);
+      if (points.size === 2) {
+        if (drag?.o) Object.assign(drag.o, drag.orig);
+        drag = null;
+        pinch = pair();
+        paint();
+        return;
+      }
+      const o = !mode && e.target.closest('g')?.object;
+      drag = { p, o, orig: { ...o }, cx, cy, moved: false, before: o && JSON.stringify(plan) };
+    };
+    board.onpointermove = (e) => {
+      if (!points.has(e.pointerId)) return;
+      const p = local(e);
+      points.set(e.pointerId, p);
+      if (points.size === 2) {
+        const n = pair();
+        cx += (pinch.x - n.x) / z;
+        cy += (pinch.y - n.y) / z;
+        zoom((z * n.d) / pinch.d, n);
+        pinch = n;
+        return;
+      }
+      if (!drag) return;
+      const dx = p.x - drag.p.x,
+        dy = p.y - drag.p.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+      drag.moved = true;
+      const { o, orig } = drag;
+      if (!o) {
+        cx = clamp(drag.cx - dx / z, -19000, 19000);
+        cy = clamp(drag.cy - dy / z, -19000, 19000);
+        transform();
+        return;
+      }
+      const a = Math.round(dx / (20 * z)),
+        b = Math.round(dy / (20 * z));
+      o.x = orig.x + a;
+      o.y = orig.y + b;
+      if (o.type === 2) {
+        o.b = orig.b + a;
+        o.c = orig.c + b;
+      }
+      if (!valid(plan)) Object.assign(o, orig);
+      paint();
+    };
+    board.onpointerup = (e) => {
+      if (!points.delete(e.pointerId) || !drag) return;
+      const d = drag;
+      drag = null;
+      if (d.moved) {
+        if (d.o) record(d.before);
+        return;
+      }
+      const x = Math.round((cx + d.p.x / z) / 20),
+        y = Math.round((cy + d.p.y / z) / 20);
+      if (Math.max(Math.abs(x), Math.abs(y)) > 980) return fit();
+      tap(x, y, d.o);
+    };
+    board.onpointercancel = (e) => {
+      points.delete(e.pointerId);
+      if (drag?.o) Object.assign(drag.o, drag.orig);
+      drag = null;
+      paint();
+    };
+    board.onwheel = (e) => {
+      e.preventDefault();
+      zoom(z * Math.exp(-e.deltaY * 0.002), local(e));
+    };
+    $('plus').onclick = () => zoom(z * 1.3);
+    $('minus').onclick = () => zoom(z / 1.3);
+    $('fit').onclick = fit;
+    $('undo').onclick = () => reverse(past, future);
+    $('redo').onclick = () => reverse(future, past);
+    $('count').onclick = catalog;
+    $('search').oninput = filter;
+    $('custom').onclick = () => {
+      $('pick').close();
+      edit(null, 1);
+    };
+    $('remove').onclick = () => {
+      $('edit').close();
+      change(() => plan.objects.splice(plan.objects.indexOf(editing), 1));
+    };
+    document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+    $('menu').onclick = () => {
+      $('drop').disabled = plan.floors <= 1 || plan.objects.some((o) => o.floor === plan.floors);
+      $('files').showModal();
+    };
+    $('drop').onclick = () => {
+      $('files').close();
+      change(() => plan.floors--);
+      go(Math.min(floor, plan.floors));
+    };
+    $('save').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }));
+      a.download = 'nhtk-map.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    };
+    $('load').onclick = () => $('file').click();
+    $('file').onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        if (f.size > 1500000) throw Error();
+        const data = JSON.parse(await f.text());
+        if (!valid(data)) throw Error();
+        if (!confirm('Заменить черновик картой из файла? Действие можно отменить.')) return;
+        $('files').close();
+        change(() => (plan = data));
+        go(1);
+      } catch {
+        alert('Не удалось прочитать карту. Выбери JSON из редактора.');
+      }
+    };
+    window.addEventListener('resize', transform);
+    draw();
+  </script>
+</html>
