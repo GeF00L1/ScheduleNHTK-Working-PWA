@@ -1,9 +1,9 @@
-import assistant from "../api/assistant.js";
+import assistant from '../api/assistant.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchUpstreamSchedule } from './proxyCore.mjs';
+import schedule from '../api/schedule.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -25,67 +25,33 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function sendCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');
-  res.setHeader('Access-Control-Expose-Headers', 'ETag, X-Schedule-Source');
-}
-
 const server = http.createServer(async (req, res) => {
-  if (req.url?.split("?")[0] === "/api/assistant") return assistant(req, res);
-  sendCorsHeaders(res);
-
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    res.end();
+  let reqUrl;
+  try {
+    reqUrl = new URL(req.url, 'http://127.0.0.1');
+  } catch {
+    res.writeHead(400).end();
     return;
   }
-
-  const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-
+  if (reqUrl.pathname === '/api/assistant') return assistant(req, res);
+  if (reqUrl.pathname === '/api/schedule') return schedule(req, res);
   if (reqUrl.pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, version: '1.5.0+7' }));
+    res.end(JSON.stringify({ ok: true, version: '2.0.0+16' }));
     return;
   }
-
-  if (reqUrl.pathname === '/api/schedule') {
-    const targetPath = reqUrl.searchParams.get('path') || '/';
-    const etag = req.headers['if-none-match'] || reqUrl.searchParams.get('etag') || undefined;
-    try {
-      const upstream = await fetchUpstreamSchedule(targetPath, {
-        etag: typeof etag === 'string' ? etag : undefined,
-        timeoutMs: 6000,
-      });
-      if (upstream.etag) {
-        res.setHeader('ETag', upstream.etag);
-      }
-      res.setHeader('X-Schedule-Source', 'upstream-live');
-      if (upstream.status === 304) {
-        res.writeHead(304);
-        res.end();
-        return;
-      }
-      res.writeHead(upstream.status || 200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=60',
-      });
-      res.end(upstream.body);
-    } catch (err) {
-      res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(
-        JSON.stringify({
-          error: 'UPSTREAM_UNREACHABLE',
-          message: err instanceof Error ? err.message : String(err),
-        }),
-      );
-    }
-    return;
-  }
-
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
   // Раздача статических файлов собранного PWA из dist/
-  let relPath = decodeURIComponent(reqUrl.pathname);
+  let relPath;
+  try {
+    relPath = decodeURIComponent(reqUrl.pathname);
+    if (relPath.includes('\0')) throw Error();
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   if (relPath === '/') relPath = '/index.html';
   const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
   let filePath = path.join(DIST_DIR, safePath);
@@ -105,9 +71,7 @@ const server = http.createServer(async (req, res) => {
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const baseName = path.basename(filePath);
   const isNoCache =
-    baseName === 'sw.js' ||
-    baseName === 'index.html' ||
-    baseName === 'manifest.webmanifest';
+    baseName === 'sw.js' || baseName === 'index.html' || baseName === 'manifest.webmanifest';
 
   res.writeHead(200, {
     'Content-Type': contentType,

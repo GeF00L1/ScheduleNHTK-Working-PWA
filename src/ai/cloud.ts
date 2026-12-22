@@ -16,7 +16,8 @@ export async function cloudAnswer(
       { role: 'user', content: t.q.slice(0, 1000) },
       { role: 'assistant', content: t.a.slice(0, 1000) },
     ]);
-  const response = await fetch('/api/assistant', {
+  const base = location.hostname === 'gef00l1.github.io' ? 'https://schedulenhtk.vercel.app' : '';
+  const response = await fetch(base + '/api/assistant', {
     method: 'POST',
     signal,
     credentials: 'omit',
@@ -27,32 +28,43 @@ export async function cloudAnswer(
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new AiError(body?.error || 'Сервис временно недоступен.');
+    throw new AiError(
+      typeof body?.error === 'string' ? body.error.slice(0, 250) : 'Сервис временно недоступен.',
+    );
   }
   if (!response.body) throw new AiError('Ответ не получен.');
   const reader = response.body.getReader(),
     decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = '',
+    total = 0,
+    received = 0;
   try {
     while (true) {
       const { value, done } = await reader.read();
+      total += value?.byteLength ?? 0;
+      if (total > 512 * 1024) throw new AiError('Ответ слишком большой. Задай вопрос покороче.');
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split('\n');
       buffer = done ? '' : lines.pop()!;
       for (const line of lines) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
-        if (event.error) throw new AiError(event.error);
-        if (event.answer) {
-          append(event.answer);
+        if (typeof event.error === 'string') throw new AiError(event.error.slice(0, 250));
+        const text = event.answer ?? event.delta;
+        if (typeof text === 'string' && text.length) {
+          received += text.length;
+          if (received > 12000) throw new AiError('Ответ слишком большой. Задай вопрос покороче.');
+          append(text);
+        }
+        if (event.done === true || event.answer !== undefined) {
+          if (!received) throw new AiError('Получен пустой ответ. Повтори запрос.');
           return;
         }
-        if (event.done) return;
-        if (event.delta) append(event.delta);
       }
       if (done) throw new AiError('Ответ прерван. Повтори запрос.');
     }
   } finally {
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

@@ -1,5 +1,5 @@
-/* Service Worker для PWA «Расписание НХТК» (v1.7.0+15) */
-const SW_VERSION = '1.7.0+15';
+/* Service Worker для PWA «Расписание НХТК» (v2.0.0+16) */
+const SW_VERSION = '2.0.0+16';
 const SHELL_CACHE = `nhtk-shell-teachers-${SW_VERSION}`;
 const RUNTIME_CACHE = `nhtk-runtime-${SW_VERSION}`;
 const DATA_CACHE = 'nhtk-schedule-data-1.5.0+7'; // Сохраняем данные при обновлении интерфейса.
@@ -7,6 +7,7 @@ const DATA_CACHE = 'nhtk-schedule-data-1.5.0+7'; // Сохраняем данн�
 const PRECACHE_URLS = [
   './',
   './manifest.webmanifest',
+  './startup.js',
   './fonts/Manrope.ttf',
   './icons/favicon.svg',
   './icons/icon-192.png',
@@ -106,15 +107,21 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  const scope = new URL(self.registration.scope);
+  if (url.pathname.endsWith('/api/assistant')) return;
 
   // Навигационные запросы (SPA): Network-First с мгновенным откатом к кешированному index.html
   if (request.mode === 'navigate') {
+    if (url.origin !== scope.origin ||
+        ![scope.pathname, scope.pathname + 'index.html'].includes(url.pathname)) return;
     event.respondWith(
       (async () => {
         try {
           const fresh = await fetch(request);
           const cache = await caches.open(SHELL_CACHE);
-          if (fresh.ok) await cache.put('./index.html', fresh.clone());
+          if (fresh.ok && !fresh.redirected && fresh.headers.get('content-type')?.includes('text/html')) {
+            await cache.put('./index.html', fresh.clone()).catch(() => {});
+          }
           return fresh;
         } catch (_) {
           const cached =
@@ -134,8 +141,9 @@ self.addEventListener('fetch', (event) => {
 
   // API прокси расписания и внешние HTML расписания: Network-First с сохранением в DATA_CACHE
   const isScheduleData =
-    url.pathname.includes('/api/schedule') ||
-    url.hostname.includes('xn--80aapkb3algkc.xn--j1afpl.xn--p1ai');
+    ((url.origin === scope.origin || url.origin === 'https://schedulenhtk.vercel.app') &&
+      url.pathname.endsWith('/api/schedule')) ||
+    url.origin === 'https://xn--80aapkb3algkc.xn--j1afpl.xn--p1ai';
   if (isScheduleData) {
     event.respondWith(
       (async () => {
@@ -143,7 +151,7 @@ self.addEventListener('fetch', (event) => {
         try {
           const response = await fetch(request);
           if (response.ok) {
-            cache.put(request, response.clone());
+            await cache.put(request, response.clone()).catch(() => {});
           }
           return response;
         } catch (err) {
@@ -166,7 +174,7 @@ self.addEventListener('fetch', (event) => {
         const networkPromise = fetch(request)
           .then((res) => {
             if (res && res.ok) {
-              runtime.put(request, res.clone());
+              runtime.put(request, res.clone()).catch(() => {});
             }
             return res;
           })

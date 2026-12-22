@@ -203,14 +203,11 @@ export class SyncService {
       );
 
       let changes: ChangeRecord[] = [];
-      if (!groupRes.notModified && groupRes.body) {
-        const fresh = ScheduleParser.parseGroupPage(groupRes.body);
-        if (
-          fresh.length === 0 &&
-          !groupRes.body.includes('расписание')
-        ) {
-          throw new ParseError();
-        }
+      if (!groupRes.notModified) {
+        const fresh = ScheduleParser.parseGroupPage(groupRes.body ?? '');
+        // A maintenance page can mention the word "расписание". Never
+        // turn an unparsed page into bulk cancellations.
+        if (!fresh.length) throw new ParseError();
         if (existingLessons.length > 0) {
           changes = diffLessons(existingLessons, fresh, nowInCollegeTzMs());
         }
@@ -253,6 +250,10 @@ export class SyncService {
     );
     if (res.notModified) {
       return this.db.allGroups();
+    }
+    if (res.source === 'snapshot') {
+      const saved = await this.db.allGroups();
+      if (saved.length) return saved;
     }
     const codes = ScheduleParser.parseGroupList(res.body ?? '');
     if (codes.length > 0) {
@@ -310,6 +311,7 @@ export class SyncService {
     const res = await this.client.get(path, { etag: existing?.etag });
     if (res.notModified) return true;
     const lessons = ScheduleParser.parseGroupPage(res.body ?? '');
+    if (!lessons.some((l) => l.startMs >= startMs && l.startMs < endMs)) return false;
     await this.db.replaceGroupLessonsInRange(group, lessons, startMs, endMs);
     await this.db.saveWeekSource(weekStartKey, path, res.etag ?? null);
     return true;

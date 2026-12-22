@@ -33,52 +33,99 @@ function providers() {
   ].filter(Boolean);
 }
 
+const inputLimit = 32768;
+const answerLimit = 12000;
+const truncated = '\n\n_Достигнут предел ответа. Попроси продолжить._';
+
 async function* tokens(response) {
   if (response.headers.get('content-type')?.includes('application/json')) {
-    const text = (await response.json()).choices?.[0]?.message?.content;
-    if (typeof text === 'string') yield text;
+    const choice = (await response.json()).choices?.[0];
+    const text = choice?.message?.content;
+    if (typeof text === 'string' && text.trim())
+      yield text + (choice.finish_reason === 'length' ? truncated : '');
     return;
   }
   let pending = '',
-    finished = false;
-  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
-    pending += chunk;
-    const lines = pending.split('\n');
-    pending = lines.pop();
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue;
-      const data = line.slice(5).trim();
-      if (data === '[DONE]') return;
-      if (!data) continue;
-      const choice = JSON.parse(data).choices?.[0];
-      if (choice?.finish_reason === 'length') yield '\n\n_Достигнут предел ответа. Попроси продолжить._';
-      if (choice?.finish_reason) finished = true;
-      if (typeof choice?.delta?.content === 'string') yield choice.delta.content;
+    total = 0;
+  async function* lines() {
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+      total += chunk.length;
+      if (total > 1024 * 1024) throw Error('Stream too large');
+      pending += chunk;
+      const parts = pending.split('\n');
+      pending = parts.pop();
+      yield* parts;
     }
+    if (pending) yield pending;
   }
-  if (!finished) throw Error('Incomplete stream');
+  for await (const line of lines()) {
+    if (!line.startsWith('data:')) continue;
+    const data = line.slice(5).trim();
+    if (data === '[DONE]') return;
+    if (!data) continue;
+    const event = JSON.parse(data);
+    if (event.error) throw Error('Upstream failure');
+    const choice = event.choices?.[0];
+    if (typeof choice?.delta?.content === 'string') yield choice.delta.content;
+    if (choice?.finish_reason === 'length') yield truncated;
+    if (choice?.finish_reason) return;
+  }
+  throw Error('Incomplete stream');
 }
 
 async function read(req) {
-  if (req.body !== undefined) return req.body;
-  let body = '';
-  req.setEncoding('utf8');
-  for await (const part of req) {
-    body += part;
-    if (body.length > 12000) throw Error();
+  if (Number(req.headers['content-length']) > inputLimit) throw Error();
+  // Vercel parses JSON before invoking the function. Apply the same budget
+  // whether invoked by Vercel, the local dev server or the Node server.
+  if (req.body !== undefined) {
+    const raw = req.body;
+    if (typeof raw === 'string' || Buffer.isBuffer(raw)) {
+      if (Buffer.byteLength(raw) > inputLimit) throw Error();
+      return JSON.parse(raw.toString());
+    }
+    if (Buffer.byteLength(JSON.stringify(raw)) > inputLimit) throw Error();
+    return raw;
   }
-  return JSON.parse(body);
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > inputLimit) throw Error();
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Vary', 'Origin');
   const fail = (status, error) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify({ error }));
   };
+  // Native clients do not send an Origin. Browser access is limited to this
+  // deployment and the project's static GitHub Pages distribution.
+  const origin = req.headers.origin;
+  if (origin === 'https://gef00l1.github.io') {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-AI-Client');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      return res.end();
+    }
+  } else if (
+    origin &&
+    origin !== 'https://' + req.headers.host &&
+    !(!process.env.VERCEL && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+  ) {
+    return fail(403, 'Запрос с этого сайта недоступен.');
+  }
   if (req.method !== 'POST') return fail(405, 'Нужен POST');
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return fail(415, 'Нужен JSON');
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    return fail(415, 'Нужен JSON');
   let body;
   try {
     body = await read(req);
@@ -91,9 +138,11 @@ export default async function handler(req, res) {
   if (
     !Array.isArray(history) ||
     history.length > 4 ||
+    history.length % 2 !== 0 ||
+    (body.retry !== undefined && typeof body.retry !== 'boolean') ||
     history.some(
-      (m) =>
-        !['user', 'assistant'].includes(m?.role) ||
+      (m, i) =>
+        m?.role !== (i % 2 ? 'assistant' : 'user') ||
         typeof m.content !== 'string' ||
         m.content.length > 1000,
     )
@@ -108,7 +157,7 @@ export default async function handler(req, res) {
   const routes = providers();
   if (!routes.length)
     return fail(503, 'Облачный помощник ещё не подключён. Расписание работает локально.');
-  const streaming = req.headers.accept === 'application/x-ndjson';
+  const streaming = req.headers.accept?.includes('application/x-ndjson');
   res.setHeader(
     'Content-Type',
     (streaming ? 'application/x-ndjson' : 'application/json') + '; charset=utf-8',
@@ -128,6 +177,7 @@ export default async function handler(req, res) {
   } catch {
     return fail(503, unavailable);
   }
+  if (res.destroyed || res.writableEnded) return;
   const stop = new AbortController();
   res.once('close', () => stop.abort());
   let limited = false,
@@ -165,7 +215,8 @@ export default async function handler(req, res) {
         if (r.status === 429) {
           limited = true;
           const seconds = Number(r.headers.get('retry-after'));
-          if (seconds > 0) cooldown.set(route.url, Date.now() + seconds * 1000);
+          if (Number.isFinite(seconds) && seconds > 0)
+            cooldown.set(route.url, Date.now() + Math.min(86400, seconds) * 1000);
         }
         await r.body?.cancel();
         if (r.status === 403 || r.status === 451) return fail(403, 'Облачный ответ недоступен.');
@@ -173,6 +224,7 @@ export default async function handler(req, res) {
       }
       for await (const delta of tokens(r)) {
         if (!answer && !delta.trim()) continue;
+        if (answer.length + delta.length > answerLimit) throw Error('Answer too large');
         answer += delta;
         if (streaming) send({ delta });
       }

@@ -11,7 +11,7 @@
       name="description"
       content="Расписание занятий НХТК им. Д. И. Менделеева — таймеры пар и перемен, офлайн-кеш, архив недель и уведомления."
     />
-    <meta name="theme-color" content="#101218" id="meta-theme-color" />
+    <meta name="theme-color" content="#17181f" id="meta-theme-color" />
     <meta name="color-scheme" content="dark light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -50,40 +50,16 @@
       body {
         margin: 0;
         padding: 0;
-        background-color: #101218;
-        color: #f5f5fa;
+        background-color: #17181f;
+        color: #f5f5ff;
       }
       html[data-theme='light'],
       html[data-theme='light'] body {
-        background-color: #f7f8ff;
+        background-color: #f8f9fd;
         color: #191c24;
       }
-      html[data-platform="ios"] body { background-color: #000; }
-      html[data-platform="ios"][data-theme="light"] body { background-color: #f2f2f7; }
     </style>
-    <script>
-      (function () {
-        try {
-          var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-          if (ios) document.documentElement.dataset.platform = 'ios';
-          var raw = localStorage.getItem('linearThemeOption');
-          var mode = 'dark';
-          if (raw === 'light' || raw === '1') {
-            mode = 'light';
-          } else if (raw === 'system' || raw === '0') {
-            mode = window.matchMedia('(prefers-color-scheme: light)').matches
-              ? 'light'
-              : 'dark';
-          }
-          document.documentElement.setAttribute('data-theme', mode);
-          var meta = document.getElementById('meta-theme-color');
-          if (meta) {
-            meta.setAttribute('content', mode === 'light' ? (ios ? '#F2F2F7' : '#F7F8FF') : (ios ? '#000000' : '#101218'));
-          }
-        } catch (_) {}
-      })();
-    </script>
+    <script src="/startup.js"></script>
   </head>
   <body>
     <div id="root"></div>

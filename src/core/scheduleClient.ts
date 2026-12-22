@@ -3,10 +3,9 @@
  *
  * Архитектура устойчивой доставки в браузере:
  *  1. Серверный прокси `/api/schedule?path=...` (Node / Vercel / Cloudflare Pages) —
- *     обходит браузерные ограничения CORS и сертификаты НУЦ Минцифры, поддерживает ETag / 304.
+ *     обходит браузерные ограничения CORS, поддерживает ETag / 304.
  *  2. Прямой HTTPS-запрос к Punycode-домену `https://xn--80aapkb3algkc.xn--j1afpl.xn--p1ai`.
- *  3. Публичный CORS-ретранслятор для чисто статических хостингов (например, GitHub Pages).
- *  4. Локальные реальные снимки страниц колледжа (`./snapshots/*`), если внешняя сеть недоступна
+ *  3. Локальные реальные снимки страниц колледжа (`./snapshots/*`), если внешняя сеть недоступна
  *     при первом холодном запуске без кеша.
  */
 
@@ -14,7 +13,7 @@ import { AppConstants } from './constants';
 import { NetworkError, ServerError } from './errors';
 import { normalizeUrlString } from './idna';
 
-export type ScheduleDataSource = 'proxy' | 'direct' | 'cors-relay' | 'snapshot';
+export type ScheduleDataSource = 'proxy' | 'direct' | 'snapshot';
 
 export interface ScheduleResponse {
   body?: string;
@@ -31,7 +30,7 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...rest, signal: controller.signal });
+    return await fetch(input, { ...rest, redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -114,7 +113,8 @@ export class ScheduleClient {
 
     // 1. Однодоменный серверный прокси `/api/schedule`
     try {
-      const proxyUrl = `./api/schedule?path=${encodeURIComponent(normalizedPath)}`;
+      const base = location.hostname === 'gef00l1.github.io' ? 'https://schedulenhtk.vercel.app' : '.';
+      const proxyUrl = `${base}/api/schedule?path=${encodeURIComponent(normalizedPath)}`;
       const headers: Record<string, string> = {};
       if (etag) headers['If-None-Match'] = etag;
       const res = await fetchWithTimeout(proxyUrl, {
@@ -173,31 +173,7 @@ export class ScheduleClient {
       if (err instanceof ServerError) throw err;
     }
 
-    // 3. Публичный CORS-ретранслятор (актуален для чисто статического хостинга вроде GitHub Pages)
-    const relays = [
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
-    ];
-    for (const relayUrl of relays) {
-      try {
-        const res = await fetchWithTimeout(relayUrl, { timeoutMs: 6500 });
-        if (res.ok) {
-          const body = await res.text();
-          if (isRealScheduleHtml(body)) {
-            return {
-              body,
-              etag: null,
-              notModified: false,
-              source: 'cors-relay',
-            };
-          }
-        }
-      } catch {
-        // Пробуем следующий ретранслятор.
-      }
-    }
-
-    // 4. Резервный снимок сохранённых реальных страниц колледжа (при первом офлайн-старте)
+    // 3. Резервный снимок сохранённых реальных страниц колледжа (при первом офлайн-старте)
     if (allowSnapshotFallback) {
       const snapUrl = resolveSnapshotAsset(normalizedPath);
       if (snapUrl) {

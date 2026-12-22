@@ -26,6 +26,9 @@ test('Local HTTP contract, no real providers', async (t) => {
   assert.equal((await ask('тест', { history: [{ role: 'system', content: 'x' }] })).status, 400);
   assert.equal((await ask('a@b.ru')).status, 400);
   assert.equal((await ask('тест')).status, 503);
+  assert.equal((await ask('тест', { padding: 'a'.repeat(33000) })).status, 400);
+  assert.equal((await ask('тест', { history: [{ role: 'assistant', content: 'text' }] })).status, 400);
+  assert.equal((await ask('тест', { retry: 'yes' })).status, 400);
   Object.assign(process.env, {
     CF_API_TOKEN: 'mock',
     CF_ACCOUNT_ID: 'account',
@@ -68,4 +71,10 @@ test('Local HTTP contract, no real providers', async (t) => {
       ? Response.json({ result: 1 })
       : Response.json({ choices: [{ message: { content: 'готово' } }] });
   assert.deepEqual(await (await ask('новый запрос', {}, false)).json(), { answer: 'готово' });
+  global.fetch = async (url) =>
+    url === 'https://mock.invalid'
+      ? Response.json({ result: 1 })
+      : new Response('data: {"choices":[{"delta":{"content":"Ответ"},"finish_reason":"length"}]}');
+  const limited = await (await ask('сжатый ответ', {}, false)).json();
+  assert.match(limited.answer, /^Ответ.*Достигнут/s);
 });

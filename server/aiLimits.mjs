@@ -37,6 +37,7 @@ export async function allowed(req, now = Date.now()) {
     return 1`;
     const r = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(2500),
       body: JSON.stringify([

@@ -22,11 +22,18 @@ export async function localAnswer(
   const q = normalize(question);
   const words = q.split(/[^а-яa-z0-9]+/);
   const has = (keys: string[]) => keys.some((w) => q.includes(normalize(w)));
-  const scheduled = has(rules.schedule) || rules.words.some((w) => words.includes(w));
+  const end = has(rules.end);
+  const scheduled = end || has(rules.schedule) || rules.words.some((w) => words.includes(w));
   const t = rules.templates;
   for (const item of rules.answers)
     if (item.keywords.some((k) => normalize(k) === q)) return item.answer;
-  const codes = [...new Set([group, ...groups])].filter((g) => g && q.includes(normalize(g)));
+  const names = q.split(/[^а-яa-z0-9.-]+/).map((word) => word.replace(/\.+$/, ''));
+  const codes = [...new Set([group, ...groups])].filter(
+    (code) =>
+      code &&
+      names.includes(normalize(code)) &&
+      (!/^\d{3}$/.test(code) || q.includes('групп') || has(rules.compare)),
+  );
   const pattern = /\b\d{2}\.\d{2}\.\d{1,2}[а-яa-z0-9-]*/g;
   if (
     [...q.matchAll(pattern)].some(
@@ -59,8 +66,10 @@ export async function localAnswer(
     ? [date[3] || today.slice(0, 4), date[2].padStart(2, '0'), date[1].padStart(2, '0')].join('-')
     : dayKeyPlus(today, q.includes('послезавтра') ? 2 : has(rules.tomorrow) ? 1 : 0);
   const room = q.match(/(?:^|\s)(\d{3})(?:\s|[?!.]|$)/)?.[1];
+  const subject = Object.values(rules.subjects).find(has);
   const teacher = q.match(/(?:преподавател[ья]|педагог|учитель|где)\s+([а-я-]{3,})/)?.[1];
   const search =
+    !subject &&
     teacher &&
     ![
       'пара',
@@ -79,7 +88,13 @@ export async function localAnswer(
     search && !codes.length && teacherLookup && !q.startsWith('где ')
       ? await teacherLookup(teacher)
       : null;
-  const span = (search || room || next) && !date && !has(rules.tomorrow) && !q.includes('сегодня');
+  const span =
+    (search || room || next || subject) &&
+    !current &&
+    !end &&
+    !date &&
+    !has(rules.tomorrow) &&
+    !q.includes('сегодня');
   const output = [t.source];
   for (const code of codes.length ? codes : [directory?.[0] ?? group]) {
     const rows = (directory?.[1] ?? (await lessons(code)))
@@ -88,15 +103,22 @@ export async function localAnswer(
           (span ? l.dayKey >= today : l.dayKey === day) &&
           (!next || l.startMs > now) &&
           (!current || (l.startMs <= now && now < l.endMs)) &&
-          (!room || l.roomsText.includes(room)) &&
+          (!subject || subject.some((key) => normalize(l.subject).includes(key))) &&
+          (!room || l.roomsText.split(/[^0-9]+/).includes(room)) &&
           (directory ||
             !search ||
             normalize(l.teachersText).includes(teacher) ||
             normalize(l.subject).includes(teacher)),
       )
       .sort((a, b) => a.startMs - b.startMs);
+    if (end && rows.length) {
+      const finish = rows.reduce((last, row) => Math.max(last, row.endMs), 0);
+      output.push(code + ' · ' + day, t.end + ' ' + clock(finish) + '.');
+      continue;
+    }
     const lines = rows
-      .slice(0, next ? 1 : 10)
+      .filter((row) => !next || row.startMs === rows[0].startMs)
+      .slice(0, 10)
       .map((l) =>
         [
           span && l.dayKey,
@@ -111,7 +133,7 @@ export async function localAnswer(
       );
     output.push(
       code + (span ? '' : ' · ' + day),
-      lines.join('\n\n') || (current ? t.noCurrent : t.missing),
+      lines.join('\n\n') || (current ? t.noCurrent : subject ? t.englishMissing : t.missing),
     );
   }
   return output.join('\n\n');

@@ -74,12 +74,68 @@ it('finds a teacher outside the selected group and respects explicit dates', asy
   const now = collegeMidnightMs(2026, 12, 21);
   const startMs = now + 32 * 3600000;
   const answer = await localAnswer(
-    'Преподаватель Иванов 22.12.2026', '221', [], async () => [], async () => [], now,
-    async () => ['Иванов И. И.', [createLesson({
-      startMs, endMs: startMs + 3600000, subject: 'Алгоритмы', rowHash: 'y', groupName: '222',
-    })]],
+    'Преподаватель Иванов 22.12.2026',
+    '221',
+    [],
+    async () => [],
+    async () => [],
+    now,
+    async () => [
+      'Иванов И. И.',
+      [
+        createLesson({
+          startMs,
+          endMs: startMs + 3600000,
+          subject: 'Алгоритмы',
+          rowHash: 'y',
+          groupName: '222',
+        }),
+      ],
+    ],
   );
   expect(answer).toContain('Иванов И. И.');
   expect(answer).toContain('222');
   expect(answer).toContain('08:00');
+});
+
+it('answers every Figma shortcut offline, matching the actual subject and latest end time', async () => {
+  const rules = (await import('../ai/rules.json')).default;
+  const now = collegeMidnightMs(2026, 12, 22);
+  const rows = ['Алгебра', 'Английский язык', 'Физика'].map((subject, i) =>
+    createLesson({
+      startMs: now + (8 + i * 2) * 3600000,
+      endMs: now + (10 + i * 2) * 3600000,
+      subject,
+      rowHash: String(i),
+      rooms: [{ name: String(301 + i) }],
+    }),
+  );
+  const ask = (q: string) =>
+    localAnswer(
+      q,
+      '09.07.15р',
+      [],
+      async () => rows,
+      async () => [],
+      now + 9 * 3600000,
+    );
+  for (const text of rules.quick) expect(await ask(text)).toBeTruthy();
+  expect(await ask('Когда освобожусь?')).toContain('14:00');
+  expect(await ask('Когда освобожусь завтра?')).toContain('нет подходящих');
+  expect(await ask('Какая пара дальше?')).toContain('10:00');
+  expect(await ask('Какая пара дальше?')).not.toContain('Алгебра');
+  expect(await ask('Где проходит английский?')).toContain('302');
+  expect(await ask('Где проходит английский?')).not.toContain('303');
+  expect(await ask('Объясни английский алфавит')).toBeNull();
+});
+
+it('rejects an empty cloud completion instead of persisting a blank bubble', async () => {
+  vi.stubGlobal('fetch', async () => new Response('{"done":true}\n'));
+  try {
+    await expect(
+      cloudAnswer('a', 'тест', [], false, new AbortController().signal, vi.fn()),
+    ).rejects.toThrow('пустой');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
