@@ -14,6 +14,7 @@ import {
   ChevronRight,
   CloudDownload,
   LayoutList,
+  History,
 } from 'lucide-react';
 import { AppError } from '../../core/errors';
 import { dayMonthRu, fullDateRu } from '../../core/ruDates';
@@ -36,7 +37,7 @@ import {
 import { useStaggerList } from '../motion';
 
 export function ScheduleScreen() {
-  const { group, nowMs, syncService, setActiveTab, openGroupPickerModal, online } = useApp();
+  const { group, nowMs, syncService, openChangesModal, openGroupPickerModal, online } = useApp();
 
   const todayKey = dayKeyOf(nowMs);
   const thisWeekKey = weekStartKeyOf(nowMs);
@@ -153,7 +154,7 @@ export function ScheduleScreen() {
               <small>МОЯ ГРУППА</small>
               <strong>{group}</strong>
             </div>
-            <button className="btn-text" onClick={() => setActiveTab('home')}>Сводка</button>
+            <button className="icon-btn" aria-label="Изменения" onClick={openChangesModal}><History size={20} /></button>
             <button className="btn-text" onClick={openGroupPickerModal}>Сменить</button>
           </div>
           {!online && <small>Офлайн-режим · показано сохранённое расписание</small>}

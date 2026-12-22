@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowUp, Copy, History, Plus, RotateCcw, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Copy, History, RotateCcw, Square, Trash2 } from 'lucide-react';
+import { DesignIcon } from '../components/DesignIcon';
+import { Atom } from '../components/Atom';
 import { useApp } from '../../state/AppContext';
 import { appDb } from '../../storage/db';
 import { ScheduleParser } from '../../schedule/scheduleParser';
@@ -14,17 +16,27 @@ const Markdown = lazy(() =>
   })),
 );
 const key = 'nhtk.ai.chats.v1';
+type View = 'welcome' | 'chat' | 'quick' | 'more' | 'history';
 function load(): Turn[][] {
   try {
     const data = JSON.parse(localStorage.getItem(key) || '[]');
-    if (
-      Array.isArray(data) &&
-      data.length &&
-      data.every(
-        (c) => Array.isArray(c) && c.every((t) => typeof t?.q === 'string' && typeof t.a === 'string'),
-      )
-    )
-      return data;
+    if (Array.isArray(data) && data.length && data.every(Array.isArray)) {
+      return data
+        .slice(0, 50)
+        .map((chat) =>
+          chat
+            .slice(-40)
+            .filter(
+              (t: Turn) =>
+                typeof t?.q === 'string' &&
+                t.q.length <= 2000 &&
+                typeof t.a === 'string' &&
+                t.a.length <= 24000 &&
+                (t.error == null || typeof t.error === 'string') &&
+                (t.cloud == null || typeof t.cloud === 'boolean'),
+            ),
+        );
+    }
   } catch {
     /* Storage may be disabled in private mode. */
   }
@@ -35,7 +47,10 @@ export function AssistantScreen() {
   const { group, scheduleClient } = useApp();
   const [chats, setChats] = useState(load);
   const [draft, setDraft] = useState('');
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<View>('welcome');
+  const input = useRef<HTMLTextAreaElement>(null);
+  const welcome = view === 'welcome';
+  const dialogue = view === 'chat';
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const current = useRef<AbortController | null>(null);
@@ -59,16 +74,32 @@ export function AssistantScreen() {
       }
     }
     if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [chats, busy, history]);
+  }, [chats, busy, view]);
+  useEffect(() => {
+    if (!input.current) return;
+    const field = input.current;
+    field.style.height = 'auto';
+    field.style.height = Math.min(field.scrollHeight, 112) + 'px';
+  }, [draft, view]);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const root = document.documentElement;
-    const resize = () => root.style.setProperty('--ai-height', vv.height + 'px');
+    const resize = () => {
+      if (vv.scale !== 1) return;
+      root.style.setProperty('--ai-height', vv.height + 'px');
+      root.style.setProperty('--ai-offset', vv.offsetTop + 'px');
+      root.classList.toggle('ai-keyboard', window.innerHeight - vv.height > 100);
+      if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
     resize();
     vv.addEventListener('resize', resize);
+    vv.addEventListener('scroll', resize);
     return () => {
       vv.removeEventListener('resize', resize);
+      vv.removeEventListener('scroll', resize);
+      root.classList.remove('ai-keyboard');
+      root.style.removeProperty('--ai-offset');
       root.style.removeProperty('--ai-height');
     };
   }, []);
@@ -76,11 +107,11 @@ export function AssistantScreen() {
     if (busy) return;
     setChats(
       index < 0
-        ? [[], ...chats.filter((c) => c.length)]
+        ? [[], ...chats.filter((c) => c.length).slice(0, 49)]
         : [chats[index], ...chats.filter((c, i) => i !== index && c.length)],
     );
     setDraft('');
-    setHistory(false);
+    setView(index >= 0 && chats[index]?.length ? 'chat' : 'welcome');
     follow.current = true;
   }
   async function ask(raw: string, retry = false) {
@@ -94,24 +125,32 @@ export function AssistantScreen() {
       timedOut = true;
       controller.abort();
     }, 55000);
+    input.current?.blur();
+    setView('chat');
     setBusy(true);
     setNotice('');
     follow.current = true;
     if (!retry) setDraft('');
-    const previous = (retry ? chat.slice(0, -1) : chat).slice(-39);
+    const newThread = (view === 'welcome' || view === 'quick') && chat.length > 0;
+    const previous = newThread ? [] : (retry ? chat.slice(0, -1) : chat).slice(-39);
+    const saved = chats.slice(newThread ? 0 : 1).slice(0, 49);
     let turn: Turn = { q, a: '' };
     function update(data: Partial<Turn>) {
       if (current.current !== controller) return;
       turn = { ...turn, ...data };
-      setChats([[...previous, turn], ...chats.slice(1)]);
+      setChats([[...previous, turn], ...saved]);
     }
-    signal.addEventListener('abort', () => {
-      clearTimeout(timeout);
-      if (current.current !== controller) return;
-      update({ error: timedOut ? 'Истекло время ожидания.' : 'Ответ остановлен.' });
-      current.current = null;
-      setBusy(false);
-    }, { once: true });
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timeout);
+        if (current.current !== controller) return;
+        update({ error: timedOut ? 'Истекло время ожидания.' : 'Ответ остановлен.' });
+        current.current = null;
+        setBusy(false);
+      },
+      { once: true },
+    );
     update({});
     try {
       const answer = await localAnswer(
@@ -154,17 +193,36 @@ export function AssistantScreen() {
         update({ a: answer });
         return;
       }
-      if (localStorage.getItem('ai.consent.v1') !== 'yes') {
+      let consent = false;
+      try {
+        consent = localStorage.getItem('ai.consent.v1') === 'yes';
+      } catch {
+        /* Ask on each request. */
+      }
+      if (!consent) {
         if (
           !window.confirm(
-            'Учебный вопрос и до двух последних облачных ответов с вопросами получат сервер сайта и Cloudflare или Groq. Расписание и профиль не прикрепляются. Не отправляй личные данные. Разрешить для следующих вопросов?',
+            'Учебный вопрос и до двух последних облачных ответов с вопросами получат сервер сайта и Cloudflare или Groq. Расписание и профиль не прикрепляются. Не отправляй личные данные. ИИ может ошибаться. Разрешить для следующих вопросов?',
           )
         )
           throw new AiError('Вопрос не отправлен.');
-        localStorage.setItem('ai.consent.v1', 'yes');
+        try {
+          localStorage.setItem('ai.consent.v1', 'yes');
+        } catch {
+          /* One request only. */
+        }
       }
-      const id = localStorage.getItem('ai.id') || crypto.randomUUID();
-      localStorage.setItem('ai.id', id);
+      let id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
+        x.toString(16).padStart(2, '0'),
+      ).join('');
+      try {
+        const stored = localStorage.getItem('ai.id');
+        if (stored && /^[a-f0-9-]{32,36}$/.test(stored)) id = stored;
+        else localStorage.setItem('ai.id', id);
+      } catch {
+        /* The shared server-side IP limits still apply. */
+      }
+      if (signal.aborted) return;
       update({ cloud: true });
       await cloudAnswer(id, q, previous, retry, signal, (delta) => update({ a: turn.a + delta }));
     } catch (error) {
@@ -191,150 +249,209 @@ export function AssistantScreen() {
       setNotice('Выдели текст и скопируй вручную.');
     }
   }
+  function back() {
+    current.current?.abort();
+    setView(view === 'more' ? 'chat' : 'welcome');
+    setNotice('');
+    follow.current = true;
+  }
+
+  const quickRow = (label: string, onClick: () => void) => (
+    <button key={label} className="ai-row" onClick={onClick}>
+      {label}
+      <DesignIcon name="arrow" size={22} />
+    </button>
+  );
   return (
-    <section className="ai-screen">
-      <header className="linear-appbar">
-        <div className="linear-appbar-inner">
-          <h1 className="appbar-title">{history ? 'История' : 'НХТК AI'}</h1>
-          <button
-            disabled={busy}
-            aria-label={history ? 'Закрыть' : 'История'}
-            onClick={() => setHistory(!history)}
-          >
-            {history ? <X /> : <History />}
+    <section className="ai-screen" data-view={view} aria-label="Помощник НХТК AI">
+      {!welcome && (
+        <header className="ai-header">
+          <button className="ai-circle" aria-label="Назад" onClick={back}>
+            <ArrowLeft size={21} />
           </button>
-          <button disabled={busy} aria-label="Новый чат" onClick={() => select(-1)}>
-            <Plus />
-          </button>
+          <div className="ai-heading">
+            <h1>{view === 'history' ? 'История' : 'НХТК AI'}</h1>
+            {dialogue && <span>Группа {group}</span>}
+          </div>
+          {dialogue && (
+            <button className="ai-new" disabled={busy} onClick={() => select(-1)}>
+              Новый чат
+            </button>
+          )}
+        </header>
+      )}
+      {welcome ? (
+        <div key="welcome" className="ai-welcome ai-scroll ai-appear">
+          <div>
+            <header>
+              <div>
+                <span>Расписание НХТК · {group}</span>
+                <h1>НХТК AI</h1>
+              </div>
+              {chats.some((thread) => thread.length) && (
+                <button className="ai-circle" aria-label="История" onClick={() => setView('history')}>
+                  <History size={21} />
+                </button>
+              )}
+            </header>
+            <button className="ai-hero" aria-label="Быстрые запросы" onClick={() => setView('quick')}>
+              <Atom size={140} active />
+            </button>
+            <h2>Чем помочь?</h2>
+            <p>Нажми на атом для быстрых запросов</p>
+          </div>
+          <div className="ai-shortcuts">
+            {[0, 1, 2, 5]
+              .map((i) => rules.quick[i])
+              .filter(Boolean)
+              .map((q) => (
+                <button key={q} onClick={() => ask(q)}>
+                  <DesignIcon name="spark" size={14} />
+                  {q}
+                </button>
+              ))}
+          </div>
         </div>
-      </header>
-      {history ? (
-        <div className="ai-scroll">
+      ) : view === 'history' ? (
+        <div className="ai-list ai-scroll ai-appear" key="history">
           <p>Чаты хранятся на этом устройстве</p>
-          {chats.map((c, i) => (
-            <div className="ai-row" key={i}>
-              <button onClick={() => select(i)}>{c[0]?.q || 'Новый чат'}</button>
-              <button
-                aria-label="Удалить чат"
-                onClick={() => {
-                  const rest = chats.filter((_, j) => i !== j);
-                  setChats(rest.length ? rest : [[]]);
-                  setDraft('');
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          ))}
+          {chats.map(
+            (c, i) =>
+              c.length > 0 && (
+                <div key={i} className="ai-history-item">
+                  <button onClick={() => select(i)}>{c[0].q}</button>
+                  <button
+                    aria-label="Удалить чат"
+                    onClick={() => {
+                      const rest = chats.filter((_, j) => i !== j);
+                      setChats(rest.length ? rest : [[]]);
+                      if (!rest.some((thread) => thread.length)) setView('welcome');
+                      setDraft('');
+                    }}
+                  >
+                    <Trash2 size={19} />
+                  </button>
+                </div>
+              ),
+          )}
           <button
+            className="ai-new"
             onClick={() => {
-              localStorage.removeItem('ai.consent.v1');
-              setHistory(false);
+              try {
+                localStorage.removeItem('ai.consent.v1');
+                setNotice('В следующий раз спрошу разрешение.');
+              } catch {
+                setNotice('Не удалось изменить настройку.');
+              }
+              setView('welcome');
             }}
           >
             Снова спрашивать перед отправкой
           </button>
         </div>
+      ) : !dialogue ? (
+        <div className="ai-list ai-scroll ai-appear" key="quick">
+          <h2>Быстрые запросы</h2>
+          {rules.quick.map((question) => quickRow(question, () => ask(question)))}
+        </div>
       ) : (
-        <>
-          <div
-            className="ai-scroll"
-            ref={list}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
-            }}
-          >
-            {!chat.length && (
-              <div className="ai-welcome">
-                <Sparkles size={38} />
-                <h2>Чем помочь?</h2>
-                <p>Расписание проверю на устройстве. Учебные вопросы можно отправить в облако.</p>
-                {rules.quick.map((q) => (
-                  <button key={q} onClick={() => ask(q)}>
-                    {q}
-                    <ArrowUp size={17} />
-                  </button>
-                ))}
-              </div>
-            )}
-            {chat.map((t, i) => (
+        <div
+          className="ai-scroll ai-dialogue ai-appear"
+          key="chat"
+          ref={list}
+          role="log"
+          aria-live="polite"
+          aria-busy={busy}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+          }}
+        >
+          {chat.map((t, i) => {
+            const last = i === chat.length - 1;
+            const pending = last && busy;
+            return (
               <article key={i}>
                 <div className="ai-question">{t.q}</div>
-                {t.cloud ? (
-                  <Suspense fallback={<div className="ai-local">{t.a}</div>}>
-                    <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
-                      {t.a}
-                    </Markdown>
-                  </Suspense>
-                ) : (
-                  <div className="ai-local">{t.a}</div>
-                )}
-                {t.error && <p role="alert">{t.error}</p>}
-                <div className="ai-actions">
-                  <span>
-                    {busy && i === chat.length - 1 && !t.a
-                      ? 'Думаю…'
-                      : t.a
-                        ? t.cloud
-                          ? 'Облако'
-                          : 'На устройстве'
-                        : ''}
-                  </span>
-                  {t.a && (
-                    <button aria-label="Скопировать" onClick={() => copy(t.a)}>
-                      <Copy />
-                    </button>
+                <div className="ai-reply">
+                  <strong className="ai-author">
+                    <Atom size={28} active moving={last} busy={pending} />
+                    {pending && !t.a ? 'НХТК AI думает…' : 'НХТК AI'}
+                  </strong>
+                  {t.cloud && !pending ? (
+                    <Suspense fallback={<div className="ai-local">{t.a}</div>}>
+                      <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed>
+                        {t.a}
+                      </Markdown>
+                    </Suspense>
+                  ) : (
+                    <div className="ai-local">{t.a}</div>
                   )}
-                  {!busy && i === chat.length - 1 && (
-                    <button aria-label="Повторить" onClick={() => ask(t.q, true)}>
-                      <RotateCcw />
-                    </button>
-                  )}
+                  {t.error && <p role="alert">{t.error}</p>}
+                  <div className="ai-actions">
+                    <span>{t.a ? (t.cloud ? 'Облако' : 'На устройстве') : ''}</span>
+                    {t.a && (
+                      <button aria-label="Скопировать" onClick={() => copy(t.a)}>
+                        <Copy size={18} />
+                      </button>
+                    )}
+                    {!busy && last && (
+                      <button aria-label="Повторить" onClick={() => ask(t.q, true)}>
+                        <RotateCcw size={18} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
-            ))}
-          </div>
-          <footer>
-            {notice && <div role="status">{notice}</div>}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                ask(draft);
+            );
+          })}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="ai-notice" onClick={() => setNotice('')}>
+          {notice}
+        </div>
+      )}
+      {view !== 'history' && (
+        <footer>
+          {dialogue && !busy && quickRow('Другой вопрос', () => setView('more'))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(draft);
+            }}
+          >
+            <textarea
+              ref={input}
+              rows={1}
+              aria-label="Вопрос"
+              placeholder="Задай вопрос…"
+              maxLength={2000}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing &&
+                  !matchMedia('(pointer: coarse)').matches
+                ) {
+                  e.preventDefault();
+                  ask(draft);
+                }
               }}
-            >
-              <textarea
-                rows={1}
-                aria-label="Вопрос"
-                placeholder="Спроси о парах или учёбе"
-                maxLength={2000}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing &&
-                    !matchMedia('(pointer: coarse)').matches
-                  ) {
-                    e.preventDefault();
-                    ask(draft);
-                  }
-                }}
-              />
-              {busy ? (
-                <button type="button" aria-label="Остановить" onClick={() => current.current?.abort()}>
-                  <Square />
-                </button>
-              ) : (
-                <button aria-label="Отправить" disabled={!draft.trim()} type="submit">
-                  <ArrowUp />
-                </button>
-              )}
-            </form>
-            <small>Не отправляй личные данные. ИИ может ошибаться.</small>
-          </footer>
-        </>
+            />
+            {busy ? (
+              <button type="button" aria-label="Остановить" onClick={() => current.current?.abort()}>
+                <Square size={18} fill="currentColor" />
+              </button>
+            ) : (
+              <button aria-label="Отправить" disabled={!draft.trim()} type="submit">
+                <DesignIcon name="send" size={22} />
+              </button>
+            )}
+          </form>
+        </footer>
       )}
     </section>
   );

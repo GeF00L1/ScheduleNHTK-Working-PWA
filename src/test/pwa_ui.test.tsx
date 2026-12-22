@@ -79,6 +79,26 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     cleanup();
   });
 
+  it('НХТК AI открывает быстрые запросы, сохраняет и удаляет локальный диалог', async () => {
+    await appDb.saveProfile({ groupCode: '18.12.131' });
+    render(<NhtkSchedulePwaApp />);
+    const nav = await screen.findByRole('navigation', { name: 'Нижняя навигация' });
+    const entries = within(nav).getAllByRole('button');
+    expect(entries[2]).toHaveAccessibleName('НХТК AI');
+    fireEvent.click(entries[2]);
+    fireEvent.click(await screen.findByLabelText('Быстрые запросы'));
+    expect(screen.getByText('Где проходит английский?')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Что изменилось?'));
+    expect(await screen.findByText('На устройстве')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Повторить'));
+    await screen.findByLabelText('Повторить');
+    fireEvent.click(screen.getByText('Новый чат'));
+    fireEvent.click(screen.getByLabelText('История'));
+    fireEvent.click(screen.getByLabelText('Удалить чат'));
+    expect(screen.getByText('Чем помочь?')).toBeInTheDocument();
+    expect(localStorage.getItem('nhtk.ai.chats.v1')).not.toContain('Что изменилось?');
+  });
+
   it('открывает педагога без выбора группы, показывает пары и возвращается к группам', async () => {
     render(<NhtkSchedulePwaApp />);
     fireEvent.click(await screen.findByLabelText('Педагоги'));
@@ -116,7 +136,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     const groupTile = await screen.findByText('18.12.131');
     fireEvent.click(groupTile);
 
-    fireEvent.click(await screen.findByText('Сводка'));
+    expect((await screen.findAllByText('Главная'))[0]).toBeInTheDocument();
     // 2. Главный экран: есть шапка с кнопкой синхронизации и карточка группы, нет лишних карточек
     await waitFor(() => {
       expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
@@ -143,8 +163,9 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     );
 
     // 4. Переход в раздел «Как установить приложение» и проверка всех трёх платформ
-    fireEvent.click(screen.getAllByText('Изменения')[0]);
+    fireEvent.click(screen.getByLabelText('Изменения'));
     expect(screen.getByText('История изменений')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Назад'));
     fireEvent.click(screen.getAllByText('Настройки')[0]);
     fireEvent.click(screen.getByText('Как установить приложение'));
     await waitFor(() => {
