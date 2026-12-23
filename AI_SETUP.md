@@ -13,7 +13,7 @@
 | GROQ_API_KEY | Резервный Groq Free |
 | CF_MODEL | @cf/google/gemma-4-26b-a4b-it |
 | GROQ_MODEL | openai/gpt-oss-20b |
-| AI_MAX_TOKENS | 512 на ответ, максимум 1024 |
+| AI_MAX_TOKENS | 1024 на генерацию, включая внутренние токены. Можно уменьшить |
 | AI_TIMEOUT_MS | 18000 на попытку, максимум 25000 |
 | AI_RPM, AI_DAILY | 3 в минуту и 12 в сутки на установку |
 | AI_IP_RPM | 25 в минуту на IP, учитывайте общий Wi-Fi |

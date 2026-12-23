@@ -9,7 +9,7 @@ const publicQuestions = new Set([
   'Что такое молярная масса?',
 ]);
 const system =
-  'Ты НХТК AI, учебный помощник для подростков. Отвечай кратко по-русски в Markdown. Помогай разобраться по шагам. Не запрашивай личные данные. Не предоставляй опасных инструкций или контента для взрослых. При угрозе жизни направь к взрослому и в экстренные службы. У тебя нет данных колледжа. Никогда не придумывай расписание, изменения, преподавателей, группы, аудитории или сведения о людях. По таким вопросам направляй во вкладку Расписание.';
+  'Ты НХТК AI, учебный помощник для подростков. Отвечай по-русски в Markdown. Начни с прямого ответа, для простого вопроса достаточно 2–4 предложений. Пиши формулы обычным текстом без LaTeX. Помогай разобраться по шагам. Не запрашивай личные данные. Не предоставляй опасных инструкций или контента для взрослых. При угрозе жизни направь к взрослому и в экстренные службы. У тебя нет данных колледжа. Никогда не придумывай расписание, изменения, преподавателей, группы, аудитории или сведения о людях. По таким вопросам направляй во вкладку Расписание.';
 const unavailable = 'Облачный помощник временно недоступен. Попробуй позже.';
 const quota = 'Лимит облачных ответов исчерпан. Попробуй позже. Расписание доступно без ИИ.';
 
@@ -58,6 +58,7 @@ async function* tokens(response) {
     }
     if (pending) yield pending;
   }
+  let hasContent = false;
   for await (const line of lines()) {
     if (!line.startsWith('data:')) continue;
     const data = line.slice(5).trim();
@@ -66,8 +67,13 @@ async function* tokens(response) {
     const event = JSON.parse(data);
     if (event.error) throw Error('Upstream failure');
     const choice = event.choices?.[0];
-    if (typeof choice?.delta?.content === 'string') yield choice.delta.content;
-    if (choice?.finish_reason === 'length') yield truncated;
+    if (typeof choice?.delta?.content === 'string') {
+      if (choice.delta.content.trim()) hasContent = true;
+      yield choice.delta.content;
+    }
+    // An empty response can still use the entire generation budget.
+    // Leave the stream untouched so the backup provider can answer.
+    if (hasContent && choice?.finish_reason === 'length') yield truncated;
     if (choice?.finish_reason) return;
   }
   throw Error('Incomplete stream');
@@ -202,7 +208,7 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model: route.model,
           stream: true,
-          max_tokens: limit('AI_MAX_TOKENS', 512, 1024),
+          max_tokens: limit('AI_MAX_TOKENS', 1024, 1024),
           ...(route.model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
           messages: [
             { role: 'system', content: system },
@@ -229,7 +235,7 @@ export default async function handler(req, res) {
         if (streaming) send({ delta });
       }
       if (!answer) continue;
-      if (share) cache.set(q, { text: answer, until: Date.now() + 3600000 });
+      if (share && !answer.endsWith(truncated)) cache.set(q, { text: answer, until: Date.now() + 3600000 });
       return complete(answer);
     } catch {
       timeout ||= signal.aborted;
