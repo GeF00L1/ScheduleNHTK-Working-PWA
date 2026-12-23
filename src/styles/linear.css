@@ -97,20 +97,6 @@ body,
   user-select: none;
 }
 
-.teacher-choice {
-  display: block;
-  width: calc(100% - 2 * var(--margin-h, 16px));
-  margin: 4px var(--margin-h, 16px);
-  padding: 12px 14px;
-  text-align: left;
-  color: var(--text-primary);
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--card-radius);
-  cursor: pointer;
-}
-.teacher-choice:hover { border-color: var(--accent-border); background: var(--elevated); }
-
 /* Разрешаем выделение текста предметов, преподавателей и инструкций */
 p,
 span,
@@ -385,7 +371,7 @@ input {
 /* ----- Адаптивные отступы и контейнер (ScreenLayout / ResponsiveBody) ----- */
 
 :root {
-  --margin-h: 20px;
+  --margin-h: 16px;
 }
 
 @media (max-width: 359px) {
@@ -957,27 +943,19 @@ input {
 .linear-switch.checked .linear-switch-thumb { background: var(--inverse); }
 
 .week-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 12px var(--margin-h);
-  gap: 4px;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0 var(--margin-h); gap: clamp(4px,1.7vw,8px);
 }
 .week-strip button {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 10px 0;
-  border: none;
-  border-radius: 16px;
-  background: transparent;
-  font-size: 11px;
-  color: var(--text-secondary);
-  cursor: pointer;
+  display: grid; justify-items: center; align-content:center; gap: 3px;
+  padding: 8px 0; min-height: clamp(56px,18vw,72px); border: none;
+  border-radius: clamp(14px,4.9vw,21px); background: var(--surface); font-size: 12px;
+  color: var(--text-secondary); cursor: pointer;
 }
-.week-strip strong { font-size: 16px; color: var(--text-primary); }
+.week-strip strong { font-weight:800; font-size: clamp(16px,5vw,20px); color:var(--text-primary); }
 .week-strip button:hover { background: var(--hover); }
-.week-strip button[aria-pressed='true'] { background: var(--accent); color: var(--bg); }
-.week-strip button[aria-pressed='true'] strong { color: inherit; }
+.week-strip button[aria-pressed='true'] { background:var(--accent); color:var(--inverse); }
+.week-strip button[aria-pressed='true'] strong { color:inherit; }
 .teacher-tools {
   display: flex;
   justify-content: space-between;

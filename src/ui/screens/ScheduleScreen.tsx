@@ -9,15 +9,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   CalendarCheck,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   CloudDownload,
-  LayoutList,
   History,
 } from 'lucide-react';
 import { AppError } from '../../core/errors';
-import { dayMonthRu, fullDateRu } from '../../core/ruDates';
+import { PageHeading } from '../components/PageHeading';
+import { dayMonthRu, fullDateRu, hhmm } from '../../core/ruDates';
 import {
   collegeMidnightMsOfDayKey,
   collegeTime,
@@ -40,48 +39,26 @@ export function ScheduleScreen() {
   const { group, nowMs, syncService, openChangesModal, openGroupPickerModal, online } = useApp();
 
   const todayKey = dayKeyOf(nowMs);
-  const thisWeekKey = weekStartKeyOf(nowMs);
 
   const [mode, setMode] = useState<'day' | 'week'>('day');
   const [selectedDayKey, setSelectedDayKey] = useState<string>(() => todayKey);
-  const [selectedWeekKey, setSelectedWeekKey] = useState<string>(() => thisWeekKey);
+  const selectedWeekKey = weekStartKeyOf(collegeMidnightMsOfDayKey(selectedDayKey));
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
-  const [iconOnlySegments, setIconOnlySegments] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 430 : false,
-  );
-
   const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const onResize = () => setIconOnlySegments(window.innerWidth < 430);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
   const shift = useCallback(
-    (days: number) => {
-      if (mode === 'week') {
-        setSelectedWeekKey((curr) => {
-          const next = dayKeyPlus(curr, days);
-          setSelectedDayKey(next);
-          return next;
-        });
-      } else {
-        setSelectedDayKey((curr) => {
-          const next = dayKeyPlus(curr, days);
-          setSelectedWeekKey(weekStartKeyOf(collegeMidnightMsOfDayKey(next)));
-          return next;
-        });
-      }
-    },
-    [mode],
-  );
+    (days: number) => setSelectedDayKey(current => dayKeyPlus(current, days)), []);
+  const previousDay = useRef(todayKey);
+  useEffect(() => {
+    const previous = previousDay.current;
+    previousDay.current = todayKey;
+    setSelectedDayKey(day => day === previous ? todayKey : day);
+  }, [todayKey]);
 
   // Навигация клавишами ← / → на компьютере
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || document.querySelector('[aria-modal=true]')) return;
       if (e.key === 'ArrowLeft') shift(mode === 'week' ? -7 : -1);
       if (e.key === 'ArrowRight') shift(mode === 'week' ? 7 : 1);
     };
@@ -90,132 +67,40 @@ export function ScheduleScreen() {
   }, [mode, shift]);
 
   const day = collegeTime(collegeMidnightMsOfDayKey(selectedDayKey));
-  const dayLabel = `${fullDateRu(day.weekday, day.day, day.month)} ${day.year}`;
-
+  const monthLabel = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+    'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][day.month-1] + ' ' + day.year;
   const monday = collegeTime(collegeMidnightMsOfDayKey(selectedWeekKey));
   const sunday = collegeTime(
     collegeMidnightMsOfDayKey(dayKeyPlus(selectedWeekKey, 6)),
   );
   const weekLabel = `${dayMonthRu(monday.day, monday.month)} — ${dayMonthRu(sunday.day, sunday.month)} ${sunday.year}`;
 
-  const isViewingCurrent =
-    mode === 'week' ? selectedWeekKey === thisWeekKey : selectedDayKey === todayKey;
-
-  useStaggerList(scrollRef, `${mode}-${selectedDayKey}-${selectedWeekKey}`);
+  useStaggerList(scrollRef, mode + selectedDayKey);
 
   return (
     <>
-      <header className="linear-appbar">
-        <div className="linear-appbar-inner">
-          <h1 className="appbar-title">Расписание</h1>
-
-          {!isViewingCurrent && (
-            <button
-              type="button"
-              className="icon-btn"
-              title="К текущему дню"
-              aria-label="К текущему дню"
-              onClick={() => {
-                setSelectedDayKey(dayKeyOf(nowMs));
-                setSelectedWeekKey(weekStartKeyOf(nowMs));
-              }}
-            >
-              <CalendarCheck size={15.5} />
-            </button>
-          )}
-
-          <LinearSegmentedControl<'day' | 'week'>
-            ariaLabel="Режим просмотра расписания"
-            iconOnly={iconOnlySegments}
-            selected={mode}
-            onChange={setMode}
-            segments={[
-              {
-                value: 'day',
-                label: 'День',
-                icon: <LayoutList size={13.5} />,
-                tooltip: 'День',
-              },
-              {
-                value: 'week',
-                label: 'Неделя',
-                icon: <CalendarDays size={13.5} />,
-                tooltip: 'Неделя',
-              },
-            ]}
-          />
-        </div>
-      </header>
-
-      <div className="responsive-body">
-        <LinearSurface margin="10px var(--margin-h) 0" padding="12px 16px">
-          <div className="group-summary">
-            <div>
-              <small>МОЯ ГРУППА</small>
-              <strong>{group}</strong>
-            </div>
-            <button className="icon-btn" aria-label="Изменения" onClick={openChangesModal}><History size={20} /></button>
-            <button className="btn-text" onClick={openGroupPickerModal}>Сменить</button>
+      <div className="campus-page schedule-page screen-scroll" ref={scrollRef}>
+        <div className="responsive-body">
+          <PageHeading title="Расписание" caption={
+            <button className="caption-link" onClick={openGroupPickerModal} aria-label="Сменить группу">Группа {group}</button>}
+            action={<button className="round-action" aria-label="Изменения" onClick={openChangesModal}><History size={21} /></button>} />
+          {!online && <div className="campus-warning">Офлайн-режим · показано сохранённое расписание</div>}
+          <LinearSegmentedControl<'day' | 'week'> ariaLabel="Режим просмотра расписания"
+            selected={mode} onChange={setMode} segments={[
+              {value: 'day', label:'День'},
+              {value: 'week', label:'Неделя'}
+            ]} />
+          <div className="schedule-month">
+            <button type="button" className="icon-btn" aria-label={mode === 'week' ? 'Предыдущая неделя' : 'Предыдущий день'}
+              onClick={() => shift(mode === 'week' ? -7 : -1)}><ChevronLeft size={18}/></button>
+            <strong>{mode === 'week' ? weekLabel : monthLabel}</strong>
+            <button type="button" className="icon-btn" aria-label={mode === 'week' ? 'Следующая неделя' : 'Следующий день'}
+              onClick={() => shift(mode === 'week' ? 7 : 1)}><ChevronRight size={18}/></button>
+            <button className="campus-link" aria-label="К текущему дню" onClick={() => setSelectedDayKey(todayKey)}>Сегодня</button>
           </div>
-          {!online && <small>Офлайн-режим · показано сохранённое расписание</small>}
-        </LinearSurface>
-      </div>
-
-      {/* Компактная панель переключения дат */}
-      <div
-        style={{
-          background: 'var(--bg)',
-          borderBottom: '1px solid var(--divider)',
-          flexShrink: 0,
-        }}
-      >
-        <div
-          className="responsive-body"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            padding: '4px max(4px, calc(var(--margin-h, 16px) - 6px))',
-          }}
-        >
-          <button
-            type="button"
-            className="icon-btn"
-            title={mode === 'week' ? 'Предыдущая неделя' : 'Предыдущий день'}
-            aria-label={mode === 'week' ? 'Предыдущая неделя' : 'Предыдущий день'}
-            onClick={() => shift(mode === 'week' ? -7 : -1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
-
-          <div
-            className="tabular"
-            style={{
-              flex: 1,
-              textAlign: 'center',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {mode === 'week' ? weekLabel : dayLabel}
-          </div>
-
-          <button
-            type="button"
-            className="icon-btn"
-            title={mode === 'week' ? 'Следующая неделя' : 'Следующий день'}
-            aria-label={mode === 'week' ? 'Следующая неделя' : 'Следующий день'}
-            onClick={() => shift(mode === 'week' ? 7 : 1)}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
         {mode === 'day' && (
           <div className="responsive-body week-strip" role="group" aria-label="Дни недели">
-            {['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'].map((label, index) => {
+            {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((label, index) => {
               const key = dayKeyPlus(selectedWeekKey, index);
               const date = collegeTime(collegeMidnightMsOfDayKey(key));
               return (
@@ -234,10 +119,6 @@ export function ScheduleScreen() {
             })}
           </div>
         )}
-      </div>
-
-      <div className="screen-scroll" ref={scrollRef}>
-        <div className="responsive-body">
           {!group ? (
             <div style={{ padding: '24px', textAlign: 'center' }}>
               Группа не выбрана.
@@ -343,19 +224,20 @@ function DaySchedulePane({
     );
   }
 
-  const next = lessons.reduce<Lesson | null>((best, l) => {
-    if (l.startMs > nowMs && (!best || l.startMs < best.startMs)) return l;
-    return best;
-  }, null);
-
-  return (
-    <DayLessonList
-      lessons={lessons}
-      nowMs={nowMs}
-      highlightNextStartMs={next?.startMs ?? null}
-      onSelectLesson={onSelectLesson}
-    />
-  );
+  const current = lessons.some(l => l.startMs <= nowMs && l.endMs > nowMs);
+  const next = current ? null : lessons.find(l => l.startMs > nowMs);
+  const lastTime = collegeTime(lessons.reduce((last,l) => Math.max(last,l.endMs),0));
+  const d = collegeTime(collegeMidnightMsOfDayKey(dayKey));
+  const pairs = new Set(lessons.map(l => l.startMs)).size;
+  return <>
+    <div className="campus-section schedule-day">
+      <h2>{fullDateRu(d.weekday,d.day,d.month)}</h2>
+      <span>{pairs} {pairs===1 ? 'пара': pairs>1 && pairs<5 ? 'пары':'пар'}</span>
+    </div>
+    <DayLessonList lessons={lessons} nowMs={nowMs} highlightNextStartMs={next?.startMs ?? null}
+      onSelectLesson={onSelectLesson}/>
+    <div className="schedule-end">Конец занятий<strong>{hhmm(lastTime.hour,lastTime.minute)}</strong></div>
+  </>;
 }
 
 function WeekSchedulePane({

@@ -101,16 +101,16 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
 
   it('открывает педагога без выбора группы, показывает пары и возвращается к группам', async () => {
     render(<NhtkSchedulePwaApp />);
-    fireEvent.click(await screen.findByLabelText('Педагоги'));
+    fireEvent.click(await screen.findByText('Преподаватель'));
     fireEvent.change(await screen.findByLabelText('Поиск преподавателя'), { target: { value: '  СЕМЕНОВ  ' } });
     fireEvent.click(await screen.findByText('Семёнова Е. А.'));
     expect(await screen.findByText('Группа 18.09.24')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Неделя'));
-    expect(screen.getByText('Химия')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Группа 18.09.24.*Химия/ })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Сменить преподавателя'));
     await screen.findByLabelText('Поиск преподавателя');
     fireEvent.click(screen.getByLabelText('Назад'));
-    expect(await screen.findByText('Выбор группы')).toBeInTheDocument();
+    expect(await screen.findByText('Кто ты?')).toBeInTheDocument();
   });
 
   it('показывает новый релиз в настройках, не перекрывая расписание', async () => {
@@ -127,21 +127,25 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     const { unmount } = render(<NhtkSchedulePwaApp />);
 
     // 1. Экран выбора группы при первом запуске
+    fireEvent.click(await screen.findByText('Студент'));
     await waitFor(() => {
-      expect(screen.getByText('Выбор группы')).toBeInTheDocument();
+      expect(screen.getByText('Выбери группу')).toBeInTheDocument();
     });
-    const searchInput = await screen.findByPlaceholderText('Поиск по номеру группы…');
+    const searchInput = await screen.findByPlaceholderText('Поиск по номеру группы');
     fireEvent.change(searchInput, { target: { value: '18.12.131' } });
 
     const groupTile = await screen.findByText('18.12.131');
     fireEvent.click(groupTile);
+    expect(groupTile).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(screen.getByText('Продолжить'));
 
     expect((await screen.findAllByText('Главная'))[0]).toBeInTheDocument();
     // 2. Главный экран: есть шапка с кнопкой синхронизации и карточка группы, нет лишних карточек
     await waitFor(() => {
-      expect(screen.getByText('Группа 18.12.131')).toBeInTheDocument();
+      expect(screen.getByLabelText('Группа 18.12.131')).toBeInTheDocument();
     });
-    expect(screen.getByLabelText('Синхронизировать расписание')).toBeInTheDocument();
+    const header = screen.getByLabelText('Синхронизировать расписание').closest('header');
+    expect(header?.nextElementSibling).toBe(screen.getByLabelText('Группа 18.12.131'));
     expect(screen.queryByText('Проверить обновления')).not.toBeInTheDocument();
 
     // 3. Переход в раздел «Расписание» и переключение День / Неделя
