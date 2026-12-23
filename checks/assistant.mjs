@@ -38,7 +38,7 @@ test('Local HTTP contract, no real providers', async (t) => {
   let calls = 0;
   global.fetch = async (url, init) => {
     calls++;
-    assert.equal(JSON.parse(init.body).max_tokens, 512);
+    assert.equal(JSON.parse(init.body).max_tokens, 1024);
     if (url.includes('cloudflare')) return new Response('', { status: 429 });
     return new Response('data: {"choices":[{"delta":{"content":"Привет"}}]}\n\ndata: [DONE]\n\n');
   };
@@ -75,6 +75,19 @@ test('Local HTTP contract, no real providers', async (t) => {
     url === 'https://mock.invalid'
       ? Response.json({ result: 1 })
       : new Response('data: {"choices":[{"delta":{"content":"Ответ"},"finish_reason":"length"}]}');
-  const limited = await (await ask('сжатый ответ', {}, false)).json();
+  const short = 'Что такое молярная масса?';
+  const limited = await (await ask(short, {}, false)).json();
   assert.match(limited.answer, /^Ответ.*Достигнут/s);
+  process.env.AI_MAX_TOKENS = '768';
+  const providers = [];
+  global.fetch = async (url, opts) => {
+    if (url === 'https://mock.invalid') return Response.json({ result: 1 });
+    providers.push(new URL(url).hostname);
+    assert.equal(JSON.parse(opts.body).max_tokens, 768);
+    return url.includes('cloudflare')
+      ? new Response('data: {"choices":[{"delta":{},"finish_reason":"length"}]}')
+      : Response.json({ choices: [{ message: { content: 'Полный ответ' } }] });
+  };
+  assert.deepEqual(await (await ask(short, {}, false)).json(), { answer: 'Полный ответ' });
+  assert.deepEqual(providers, ['api.cloudflare.com', 'api.groq.com']);
 });
