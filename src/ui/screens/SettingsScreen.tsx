@@ -28,6 +28,8 @@ import {
   Sun,
   Users,
 } from 'lucide-react';
+import { PageHeading } from '../components/PageHeading';
+import { DesignIcon } from '../components/DesignIcon';
 import { AppConstants } from '../../core/constants';
 import { formatDateTimeCollege } from '../../core/tz';
 import {
@@ -158,58 +160,38 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
 
   return (
     <>
-      <header className="linear-appbar">
-        <div className="linear-appbar-inner">
-          <h1 className="appbar-title">Настройки</h1>
-        </div>
-      </header>
-
-      <div className="screen-scroll" ref={scrollRef}>
+      <div className="screen-scroll campus-page settings-page" ref={scrollRef}>
         <div className="responsive-body">
-          <SectionTitle title="Учебная группа" />
+          <PageHeading caption="Расписание НХТК" title="Настройки" action={
+            <button className="round-action" aria-label="История изменений расписания" onClick={openChangesModal}>
+              <History size={21}/>
+            </button>
+          }/>
+          <section className="settings-group">
+            <div className="settings-line">
+              <span className="now-tag"><Users size={16}/>Моя группа</span>
+              <button type="button" onClick={openGroupPickerModal}>
+                Сменить <DesignIcon name="arrow" size={18}/>
+              </button>
+            </div>
+            <strong>{group ?? 'Не выбрана'}</strong>
+            <div className="settings-line sync-line">
+              {lastSync.ok ? <Cloud size={21}/> : <CloudOff size={21}/>}
+              <div>Расписание и объявления<small>{lastSyncSubtitle}</small></div>
+              <button type="button" disabled={syncRunning} aria-label="Обновить расписание и объявления" onClick={() => {
+                window.dispatchEvent(new Event('nhtk:refresh-notices'));
+                void runSync({ force: true });
+              }}>
+                {syncRunning ? <span className="spinner"/> : <RefreshCw size={20}/>}
+              </button>
+            </div>
+          </section>
+          <SectionTitle title="Основные" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
-            <SettingsRow
-              icon={<Users size={15.5} />}
-              title="Текущая группа"
-              subtitle={group ?? 'Не выбрана'}
-              trailing={
-                <button
-                  type="button"
-                  className="btn-outlined"
-                  onClick={openGroupPickerModal}
-                >
-                  Сменить
-                </button>
-              }
-            />
-          </LinearSurface>
-
-          <SectionTitle title="Синхронизация" />
-          <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
-            <SettingsRow
-              icon={
-                syncRunning ? (
-                  <span className="spinner" style={{ width: '15px', height: '15px' }} />
-                ) : (
-                  <RefreshCw size={15.5} />
-                )
-              }
-              title="Обновить расписание и объявления"
-              onClick={
-                syncRunning ? undefined : () => {
-                  window.dispatchEvent(new Event('nhtk:refresh-notices'));
-                  void runSync({ force: true });
-                }
-              }
-              trailing={
-                <ChevronRight size={14} style={{ color: 'var(--text-tertiary)' }} />
-              }
-            />
-            <div className="row-divider" />
             <SettingsRow
               icon={<Clock size={15.5} />}
-              title="Фоновое обновление"
-              subtitle="Периодичность проверки расписания"
+              title="Расписание"
+              subtitle="Автообновление"
               trailing={
                 <LinearDropdown<SyncInterval>
                   ariaLabel="Периодичность проверки расписания"
@@ -217,49 +199,53 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
                   options={SYNC_INTERVAL_OPTIONS.map((o) => ({
                     value: o.value,
                     label: o.title,
+                    selectedLabel: o.minutes === null ? 'При запуске' : o.minutes + ' мин',
                     subtitle: o.subtitle,
                   }))}
                   onChange={setSyncInterval}
                 />
               }
             />
-            <div className="row-divider" />
-            <SettingsRow
-              icon={
-                lastSync.ok ? (
-                  <Cloud size={15.5} style={{ color: 'var(--status-live)' }} />
-                ) : (
-                  <CloudOff size={15.5} />
-                )
-              }
-              title="Последняя синхронизация"
-              subtitle={lastSyncSubtitle}
-            />
           </LinearSurface>
-
-          <SectionTitle title="Установка и обновление" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
             <SettingsRow
               icon={
-                pwaStatus.isStandalone ? (
-                  <CheckCircle2 size={15.5} style={{ color: 'var(--status-live)' }} />
+                settings.themeOption === 'light' ? (
+                  <Sun size={15.5} />
+                ) : settings.themeOption === 'dark' ? (
+                  <Moon size={15.5} />
                 ) : (
-                  <Download size={15.5} style={{ color: 'var(--accent)' }} />
+                  <Monitor size={15.5} />
                 )
               }
-              title="Как установить приложение"
-              subtitle={
-                pwaStatus.isStandalone
-                  ? 'Установлено на устройство (Standalone-режим)'
-                  : 'Пошаговая инструкция для Android, iPhone и компьютера'
-              }
-              onClick={() => setActiveTab('install')}
+              title="Оформление"
+              subtitle="Тема интерфейса"
               trailing={
-                <ChevronRight size={14} style={{ color: 'var(--text-tertiary)' }} />
+                <LinearDropdown<ThemeOption>
+                  ariaLabel="Тема интерфейса"
+                  value={settings.themeOption}
+                  options={[
+                    {
+                      value: 'dark',
+                      label: 'Тёмная',
+                      icon: <Moon size={14} />,
+                    },
+                    {
+                      value: 'light',
+                      label: 'Светлая',
+                      icon: <Sun size={14} />,
+                    },
+                    {
+                      value: 'system',
+                      label: 'Системная',
+                      icon: <Monitor size={14} />,
+                    },
+                  ]}
+                  onChange={setThemeOption}
+                />
               }
             />
           </LinearSurface>
-          <AppUpdateCard updates={updates} />
 
           <SectionTitle title="Уведомления" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
@@ -271,8 +257,8 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
                   <BellOff size={15.5} />
                 )
               }
-              title="Уведомления"
-              subtitle="Напоминания о парах и изменениях расписания"
+              title="Все уведомления"
+              subtitle="Объявления и изменения"
               trailing={
                 <LinearSwitch
                   ariaLabel="Включить уведомления"
@@ -287,7 +273,7 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
                 <div className="row-divider" />
                 <SettingsRow
                   icon={<AlarmClock size={15.5} />}
-                  title="Напоминать до начала пары"
+                  title="Напоминание"
                   subtitle={
                     notifPerm === 'granted'
                       ? 'Разрешение браузера предоставлено'
@@ -295,11 +281,11 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
                         ? 'Доступ к уведомлениям заблокирован в браузере'
                         : notifPerm === 'unsupported'
                           ? 'Для push-уведомлений на iOS добавьте сайт на экран «Домой»'
-                          : 'Нажмите «Проверить», чтобы разрешить показ в браузере'
+                          : 'Разрешите показ уведомлений в браузере'
                   }
                   trailing={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {notifPerm !== 'granted' && (
+                    <div className="notification-controls">
+                      {notifPerm === 'default' && (
                         <button
                           type="button"
                           className="btn-outlined"
@@ -391,46 +377,29 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
             )}
           </LinearSurface>
 
-          <SectionTitle title="Оформление" />
+          <SectionTitle title="Установка и обновление" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
             <SettingsRow
               icon={
-                settings.themeOption === 'light' ? (
-                  <Sun size={15.5} />
-                ) : settings.themeOption === 'dark' ? (
-                  <Moon size={15.5} />
+                pwaStatus.isStandalone ? (
+                  <CheckCircle2 size={15.5} style={{ color: 'var(--status-live)' }} />
                 ) : (
-                  <Monitor size={15.5} />
+                  <Download size={15.5} style={{ color: 'var(--accent)' }} />
                 )
               }
-              title="Тема интерфейса"
-              subtitle="Палитра поверхностей и контраста"
+              title="Как установить приложение"
+              subtitle={
+                pwaStatus.isStandalone
+                  ? 'Установлено на устройство (Standalone-режим)'
+                  : 'Пошаговая инструкция для Android, iPhone и компьютера'
+              }
+              onClick={() => setActiveTab('install')}
               trailing={
-                <LinearDropdown<ThemeOption>
-                  ariaLabel="Тема интерфейса"
-                  value={settings.themeOption}
-                  options={[
-                    {
-                      value: 'dark',
-                      label: 'Тёмная',
-                      icon: <Moon size={14} />,
-                    },
-                    {
-                      value: 'light',
-                      label: 'Светлая',
-                      icon: <Sun size={14} />,
-                    },
-                    {
-                      value: 'system',
-                      label: 'Системная',
-                      icon: <Monitor size={14} />,
-                    },
-                  ]}
-                  onChange={setThemeOption}
-                />
+                <ChevronRight size={14} style={{ color: 'var(--text-tertiary)' }} />
               }
             />
           </LinearSurface>
+          <AppUpdateCard updates={updates} />
 
           <SectionTitle title="Данные и справка" />
           <LinearSurface margin="4px var(--margin-h, 16px)" padding={0} animItem>
@@ -545,18 +514,7 @@ export function SettingsScreen({ updates }: { updates: ReleaseCheck }) {
 }
 
 function SectionTitle({ title }: { title: string }) {
-  return (
-    <div
-      style={{
-        padding: '14px calc(var(--margin-h, 16px) + 2px) 5px',
-        fontSize: '12px',
-        fontWeight: 600,
-        color: 'var(--text-secondary)',
-      }}
-    >
-      {title}
-    </div>
-  );
+  return <h2 className="settings-section">{title}</h2>;
 }
 
 function SettingsRow({
@@ -594,44 +552,12 @@ function SettingsRow({
           : undefined
       }
     >
-      {icon && (
-        <span
-          style={{
-            width: '18px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-secondary)',
-            flexShrink: 0,
-          }}
-        >
-          {icon}
-        </span>
-      )}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: 'var(--text-primary)',
-          }}
-        >
-          {title}
-        </div>
-        {subtitle && (
-          <div
-            style={{
-              fontSize: '12px',
-              color: 'var(--text-secondary)',
-              marginTop: '1.5px',
-              whiteSpace: 'pre-line',
-            }}
-          >
-            {subtitle}
-          </div>
-        )}
+      {icon && <span className="settings-icon">{icon}</span>}
+      <div className="settings-text">
+        {title}
+        {subtitle && <small>{subtitle}</small>}
       </div>
-      {trailing && <div style={{ flexShrink: 0 }}>{trailing}</div>}
+      {trailing && <div className="settings-trailing">{trailing}</div>}
     </div>
   );
 }
