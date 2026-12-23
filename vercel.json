@@ -7,7 +7,7 @@
       "destination": "/api/schedule"
     },
     {
-      "source": "/((?!api/|assets/|icons/|fonts/|splash/|snapshots/|sw\\.js|manifest\\.webmanifest).*)",
+      "source": "/((?!api/|assets/|icons/|fonts/|splash/|robots\\.txt$|sitemap\\.xml$|snapshots/|sw\\.js|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }
   ],
@@ -33,7 +33,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://xn--80aapkb3algkc.xn--j1afpl.xn--p1ai; worker-src 'self'; form-action 'self'"
+          "value": "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://xn--80aapkb3algkc.xn--j1afpl.xn--p1ai; worker-src 'self'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
     },

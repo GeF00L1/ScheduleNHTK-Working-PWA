@@ -206,6 +206,9 @@ export class AppDb {
   // ----- Группы -----
 
   async replaceGroups(codes: string[]): Promise<void> {
+    // An empty upstream list must not erase the offline picker.
+    codes = [...new Set(codes.map(code => code.trim()).filter(Boolean))];
+    if (!codes.length) return;
     const db = await this.getDb();
     const tx = db.transaction('groupCodes', 'readwrite');
     await tx.store.clear();

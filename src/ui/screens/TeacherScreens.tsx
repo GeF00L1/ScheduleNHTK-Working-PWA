@@ -114,7 +114,7 @@ export function TeacherFlow({ onBack }: { onBack: () => void }) {
           : !selected ? (
             <div className="picker-list">
               <input className="picker-search" aria-label="Поиск преподавателя" placeholder="Поиск по фамилии"
-                type="search" value={query} onChange={e => setQuery(e.target.value)} />
+                type="search" maxLength={128} value={query} onChange={e => setQuery(e.target.value)} />
               <h2>{group ? 'Все преподаватели' : 'Преподаватели'} <small>{filtered.length}</small></h2>
               <div className="teacher-grid">
                 {filtered.map(t => <button key={t.link} className="teacher-choice" onClick={() => void choose(t)}>

@@ -141,7 +141,7 @@ export function GroupPickScreen({
         </div>
         <PageHeading caption="Студент" title={fromSettings ? 'Смена группы' : 'Выбери группу'} />
         <div className="picker-list" ref={gridRef}>
-          <input type="search" ref={searchRef} className="picker-search" aria-label="Поиск группы"
+          <input type="search" maxLength={128} ref={searchRef} className="picker-search" aria-label="Поиск группы"
             placeholder="Поиск по номеру группы" value={query} onChange={(e) => setQuery(e.target.value)} />
           <h2>Группы</h2>
           {loading && <div role="status" className="spinner" />}

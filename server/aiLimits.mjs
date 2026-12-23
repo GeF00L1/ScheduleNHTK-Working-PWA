@@ -9,18 +9,22 @@ export function limit(name, fallback, ceiling) {
 // Anonymous installations share a second, wider IP limit (campus NAT).
 // Redis provides cross-instance counters when configured. Never silently
 // fall back to weaker counters on a Redis outage.
-export async function allowed(req, now = Date.now()) {
+export async function allowed(req, now = Date.now(), scope = 'ai') {
   const env = process.env;
   const ip = (env.VERCEL && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown';
   const client = String(req.headers['x-ai-client'] || ip).slice(0, 64);
   const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 32);
-  const rules = [
+  // The timetable is public and many students share the campus IP.
+  const quotas = scope === 'schedule' ? [
+    ['ip' + hash(ip), 60, limit('SCHEDULE_IP_RPM', 600, 6000)],
+  ] : [
     [hash(client), 60, limit('AI_RPM', 3, 60)],
     [hash(client), 86400, limit('AI_DAILY', 12, 1000)],
     ['ip' + hash(ip), 60, limit('AI_IP_RPM', 25, 1000)],
     ['all', 86400, limit('AI_GLOBAL_DAILY', 1200, 10000)],
-  ].map(([key, ttl, max]) => ({
-    key: 'ai:' + key + ':' + ttl + ':' + Math.floor(now / 1000 / ttl),
+  ];
+  const rules = quotas.map(([key, ttl, max]) => ({
+    key: scope + ':' + key + ':' + ttl + ':' + Math.floor(now / 1000 / ttl),
     ttl,
     max,
   }));

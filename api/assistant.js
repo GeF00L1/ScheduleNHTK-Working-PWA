@@ -79,6 +79,12 @@ async function* tokens(response) {
   throw Error('Incomplete stream');
 }
 
+// A public prompt never selects a profile, group or stored conversation.
+function onlyFields(value, fields) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).every(key => fields.includes(key));
+}
+
 async function read(req) {
   if (Number(req.headers['content-length']) > inputLimit) throw Error();
   // Vercel parses JSON before invoking the function. Apply the same budget
@@ -106,6 +112,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Vary', 'Origin');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const fail = (status, error) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -138,9 +145,11 @@ export default async function handler(req, res) {
   } catch {
     return fail(400, 'Некорректный запрос');
   }
+  if (!onlyFields(body, ['question', 'history', 'retry']))
+    return fail(400, 'Некорректный запрос');
   const q = typeof body?.question === 'string' ? body.question.trim() : '';
   if (!q || q.length > 2000) return fail(400, 'Введите вопрос до 2000 символов.');
-  const history = body.history ?? [];
+  const history = body.history === undefined ? [] : body.history;
   if (
     !Array.isArray(history) ||
     history.length > 4 ||
@@ -148,7 +157,8 @@ export default async function handler(req, res) {
     (body.retry !== undefined && typeof body.retry !== 'boolean') ||
     history.some(
       (m, i) =>
-        m?.role !== (i % 2 ? 'assistant' : 'user') ||
+        !onlyFields(m, ['role', 'content']) ||
+        m.role !== (i % 2 ? 'assistant' : 'user') ||
         typeof m.content !== 'string' ||
         m.content.length > 1000,
     )
