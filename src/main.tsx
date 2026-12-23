@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/linear.css';
+import './styles/campus.css';
 import { NhtkSchedulePwaApp } from './ui/App';
 
 const container = document.getElementById('root');

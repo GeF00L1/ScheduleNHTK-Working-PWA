@@ -205,6 +205,7 @@ export interface LinearMenuOption<T extends string | number> {
   value: T;
   label: string;
   subtitle?: string;
+  selectedLabel?: string;
   icon?: ReactNode;
 }
 
@@ -279,7 +280,7 @@ export function LinearDropdown<T extends string | number>({
             whiteSpace: 'nowrap',
           }}
         >
-          {current?.label}
+          {current?.selectedLabel ?? current?.label}
         </span>
         <ChevronDown size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
       </button>

@@ -5,7 +5,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Check, Clock, Coffee, DoorOpen, User, Users } from 'lucide-react';
+import { Coffee } from 'lucide-react';
 import {
   countdownText,
   formatDurationHm,
@@ -15,7 +15,7 @@ import {
 import { hhmm } from '../../core/ruDates';
 import { collegeTime } from '../../core/tz';
 import type { Lesson } from '../../schedule/models';
-import { LinearBadge, LinearSurface } from './LinearUi';
+import { LinearSurface } from './LinearUi';
 
 export function LessonCard({
   lesson,
@@ -34,230 +34,21 @@ export function LessonCard({
   const startStr = hhmm(start.hour, start.minute);
   const endStr = hhmm(end.hour, end.minute);
 
-  let borderColor: string | undefined;
-  let stripeColor: string | undefined;
-  if (state === 'current') {
-    borderColor = 'var(--accent-border)';
-    stripeColor = 'var(--accent)';
-  } else if (state === 'upcoming' && isNext) {
-    borderColor = 'var(--accent-border)';
-    stripeColor = 'var(--accent)';
-  }
-
-  const pairBg =
-    state === 'current'
-      ? 'var(--accent-subtle)'
-      : isNext && state === 'upcoming'
-        ? 'var(--accent-subtle)'
-        : 'var(--elevated)';
-
-  const pairBorder =
-    state === 'current' ? 'var(--accent-border)' : 'var(--border-subtle)';
-
-  const pairFg =
-    state === 'current'
-      ? 'var(--accent)'
-      : isNext && state === 'upcoming'
-        ? 'var(--accent)'
-        : 'var(--text-secondary)';
-
+  const group = lesson.groupName;
   return (
-    <LinearSurface
-      margin="6px var(--margin-h, 16px)"
-      padding="16px 12px"
-      borderColor={borderColor}
-      leftStripeColor={stripeColor}
-      onClick={onClick}
-      animItem
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '12px',
-          opacity: state === 'past' ? 0.52 : 1,
-        }}
-      >
-        {/* Колонка номера пары и времени (табличные цифры) */}
-        <div style={{ width: '50px', flexShrink: 0 }}>
-          <span
-            className="tabular"
-            style={{
-              display: 'inline-block',
-              padding: '1.5px 5.5px',
-              borderRadius: '4px',
-              background: pairBg,
-              border: `1px solid ${pairBorder}`,
-              color: pairFg,
-              fontSize: '11px',
-              fontWeight: 600,
-              lineHeight: 1.25,
-            }}
-          >
-            {lesson.pairNo != null ? `#${lesson.pairNo}` : '—'}
-          </span>
-          <div
-            className="tabular"
-            style={{
-              marginTop: '5px',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              lineHeight: 1.3,
-            }}
-          >
-            {startStr}
-          </div>
-          <div
-            className="tabular"
-            style={{
-              fontSize: '11px',
-              fontWeight: 500,
-              color: 'var(--text-tertiary)',
-              lineHeight: 1.25,
-            }}
-          >
-            {endStr}
-          </div>
-        </div>
-
-        {/* Основная информация о занятии */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: '16px',
-              fontWeight: 500,
-              color: 'var(--text-primary)',
-              lineHeight: 1.33,
-              wordBreak: 'break-word',
-            }}
-          >
-            {lesson.subject}
-          </div>
-
-          {(lesson.groupName || lesson.roomsText || lesson.teachersText || lesson.markers.length > 0) && (
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: '4px 10px',
-                marginTop: '6px',
-              }}
-            >
-              {lesson.groupName && (
-                <MetaInline icon={<Users size={12.5} />} text={`Группа ${lesson.groupName}`} />
-              )}
-              {lesson.roomsText && (
-                <MetaInline icon={<DoorOpen size={12.5} />} text={lesson.roomsText} />
-              )}
-              {lesson.teachersText && (
-                <MetaInline icon={<User size={12.5} />} text={lesson.teachersText} />
-              )}
-              {lesson.markers.map((m, idx) => (
-                <LinearBadge key={`${m}-${idx}`} label={m} />
-              ))}
-            </div>
-          )}
-
-          {state === 'current' && (
-            <div
-              className="tabular"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                marginTop: '7px',
-                fontSize: '11px',
-                fontWeight: 500,
-                color: 'var(--accent)',
-              }}
-            >
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: 'var(--accent)',
-                  flexShrink: 0,
-                }}
-              />
-              <span>
-                Идёт сейчас · закончится через{' '}
-                {hoursMinutesLeft(nowMs, lesson.endMs, { liveSeconds: true })} (в{' '}
-                {endStr})
-              </span>
-            </div>
-          )}
-
-          {state === 'upcoming' && isNext && (
-            <div
-              className="tabular"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                marginTop: '7px',
-                fontSize: '11px',
-                fontWeight: 500,
-                color: 'var(--accent)',
-              }}
-            >
-              <Clock size={12} style={{ flexShrink: 0 }} />
-              <span>
-                Следующая · начнётся через{' '}
-                {hoursMinutesLeft(nowMs, lesson.startMs, { liveSeconds: true })}
-              </span>
-            </div>
-          )}
-
-          {state === 'past' && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                marginTop: '6px',
-                fontSize: '11px',
-                fontWeight: 500,
-                color: 'var(--text-tertiary)',
-              }}
-            >
-              <Check size={12} style={{ flexShrink: 0 }} />
-              <span>Завершено</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </LinearSurface>
-  );
-}
-
-function MetaInline({ icon, text }: { icon: ReactNode; text: string }) {
-  return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '4px',
-        fontSize: '12px',
-        color: 'var(--text-secondary)',
-        maxWidth: '100%',
-      }}
-    >
-      <span style={{ color: 'var(--text-tertiary)', display: 'inline-flex' }}>
-        {icon}
+    <button type="button" data-anim-item className="lesson-row" data-state={state}
+            data-next={isNext} onClick={onClick}
+            title={lesson.pairNo ? 'Пара № ' + lesson.pairNo : undefined}>
+      <span className="lesson-times tabular">
+        <strong>{startStr}</strong><span>{endStr}</span>
       </span>
-      <span
-        style={{
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {text}
+      <span className="lesson-description">
+        <strong>{group ? 'Группа ' + group : lesson.subject}</strong>
+        {(group || lesson.teachersText) && <span>{group ? lesson.subject : lesson.teachersText}</span>}
+        {lesson.markers.length > 0 && <small>{lesson.markers.join(' · ')}</small>}
       </span>
-    </span>
+      {lesson.roomsText && <strong className="lesson-room">{lesson.roomsText}</strong>}
+    </button>
   );
 }
 

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from 'react';
 import { Clock, DoorOpen, ExternalLink, Hash, User } from 'lucide-react';
-import { normalizeUrlString } from '../../core/idna';
+
 import { fullDateRu, hhmm } from '../../core/ruDates';
 import { collegeTime } from '../../core/tz';
 import type { Lesson } from '../../schedule/models';
@@ -65,10 +65,16 @@ export function LessonDetailsDialog({
     });
   }
 
-  const courseHref = lesson.subjectLink && /^https?:\/\//i.test(lesson.subjectLink)
-    ? normalizeUrlString(lesson.subjectLink)
-    : null;
-
+  let courseHref: string | undefined;
+  if (lesson.subjectLink) {
+    try {
+      const course = new URL(lesson.subjectLink);
+      if (course.protocol === 'https:' && !course.username && !course.password && !course.port &&
+          (course.hostname === 'nhtk-edu.ru' || course.hostname.endsWith('.nhtk-edu.ru'))) {
+        courseHref = course.href;
+      }
+    } catch { /* Unexpected course links are not actionable. */ }
+  }
   return (
     <LinearDialog
       open={Boolean(lesson)}

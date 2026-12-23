@@ -5,21 +5,18 @@
  *  - плавные 140ms переходы между разделами через Anime.js (`useScreenTransition`).
  */
 
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
+import { Atom } from './components/Atom';
+import { DesignIcon } from './components/DesignIcon';
 import {
-  Calendar,
   CalendarDays,
   CircleAlert,
-  History,
-  GraduationCap,
   RefreshCw,
-  SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
 import {
   AppProvider,
   useApp,
-  type NavTab,
 } from '../state/AppContext';
 import { LinearBadge, LinearSurface } from './components/LinearUi';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
@@ -28,42 +25,19 @@ import { useScreenTransition } from './motion';
 import { ChangesModal } from './screens/ChangesModal';
 import { GroupPickScreen } from './screens/GroupPickScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { AssistantScreen } from './screens/AssistantScreen';
 import { InstallTutorialScreen } from './screens/InstallTutorialScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TeacherFlow } from './screens/TeacherScreens';
 
-const NAV_ITEMS: readonly {
-  id: NavTab;
-  label: string;
-  shortLabel: string;
-  icon: (size: number) => ReactNode;
-}[] = [
-  {
-    id: 'schedule',
-    label: 'Расписание',
-    shortLabel: 'Расписание',
-    icon: (s) => <Calendar size={s} />,
-  },
-  {
-    id: 'changes',
-    label: 'Изменения',
-    shortLabel: 'Изменения',
-    icon: (s) => <History size={s} />,
-  },
-  {
-    id: 'teachers',
-    label: 'Педагоги',
-    shortLabel: 'Педагоги',
-    icon: (s) => <GraduationCap size={s} />,
-  },
-  {
-    id: 'settings',
-    label: 'Настройки',
-    shortLabel: 'Настройки',
-    icon: (s) => <SlidersHorizontal size={s} />,
-  },
-];
+const NAV_ITEMS = [
+  { id: 'home', label: 'Главная' },
+  { id: 'schedule', label: 'Расписание' },
+  { id: 'ai', label: 'НХТК AI' },
+  { id: 'teachers', label: 'Преподаватели' },
+  { id: 'settings', label: 'Настройки' },
+] as const;
 
 export function NhtkSchedulePwaApp() {
   return (
@@ -172,7 +146,7 @@ function RootGate() {
   return (
     <>
       {group ? <MainShell /> : activeTab === 'teachers' ? (
-        <div className="app-shell"><main className="shell-main">
+        <div className="app-shell" data-screen={activeTab}><main className="shell-main">
           <TeacherFlow onBack={() => setActiveTab('schedule')} />
         </main></div>
       ) : <GroupPickScreen />}
@@ -209,7 +183,7 @@ function MainShell() {
   useScreenTransition(mainRef, activeTab);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-screen={activeTab}>
       {/* Боковая панель Linear на широких экранах (>= 700px) */}
       <aside className="linear-sidebar" aria-label="Основная навигация">
         <div className="sidebar-brand">
@@ -236,10 +210,13 @@ function MainShell() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 className={`sidebar-tile ${active ? 'active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
               >
-                <span className="tile-icon">{item.icon(15)}</span>
+                <span className="tile-icon">
+                  {item.id === 'ai' ? <Atom active={active} size={28} /> : <DesignIcon name={item.id} size={20} />}
+                </span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {item.label}
                 </span>
@@ -276,6 +253,7 @@ function MainShell() {
         {activeTab === 'schedule' && <ScheduleScreen />}
         {activeTab === 'teachers' && <TeacherFlow onBack={() => setActiveTab('schedule')} />}
         {activeTab === 'install' && <InstallTutorialScreen />}
+        {activeTab === 'ai' && <AssistantScreen />}
         {activeTab === 'settings' && <SettingsScreen updates={updates} />}
       </main>
 
@@ -289,17 +267,17 @@ function MainShell() {
                 key={item.id}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                aria-label={item.shortLabel}
+                aria-label={item.label}
                 className={`bottom-bar-item ${active ? 'active' : ''}`}
                 onClick={() => setActiveTab(item.id)}
               >
-                <span className="bar-icon">
-                  {item.icon(23)}
+                <span className={item.id === 'ai' ? 'bar-icon ai-nav-orb' : 'bar-icon'}>
+                  {item.id === 'ai' ? <Atom active={active} size={40} /> : <DesignIcon name={item.id} />}
                   {item.id === 'settings' && updateAvailable && (
                     <span className="update-dot" title="Доступно обновление" />
                   )}
                 </span>
-                <span className="bottom-bar-label">{item.shortLabel}</span>
+                <span className="bottom-bar-label">{item.label}</span>
               </button>
             );
           })}
