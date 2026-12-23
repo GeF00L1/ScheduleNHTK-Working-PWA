@@ -126,7 +126,7 @@ npm start
 
 - **Vercel** — подключите репозиторий `GeF00L1/ScheduleNHTK-Working-PWA`: конфигурация `vercel.json` и serverless-функция `api/schedule.js` подхватятся автоматически.
 - **Cloudflare Pages** — команда сборки `npm run build`, директория `dist`, переменная `NODE_VERSION=22`; функция `functions/api/schedule.js` автоматически обслуживает `/api/schedule`.
-- **GitHub Pages** — включён готовый workflow `.github/workflows/deploy-pages.yml` (автоматическая проверка типов, прогон тестов, сборка и публикация при пуше в `main`).
+- **GitHub Pages** — включён готовый workflow `.github/workflows/deploy-pages.yml` (автоматическая проверка типов, прогон тестов, сборка и, при включённом Pages с источником GitHub Actions, публикация при пуше в `main`).
 - **Docker / VPS** — `docker build -t nhtk-schedule-pwa . && docker run -p 8080:8080 nhtk-schedule-pwa`.
 
 ## НХТК AI · версия 2.0
