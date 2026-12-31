@@ -20,14 +20,21 @@ export function WinterDecoration() {
           </span>
         ))}
       </div>
-      <div className="winter-snow">
-        {Array.from({ length: 16 }, (_, i) => <i key={i} style={{
-          left: ((i + .5) / 16 * 100) + '%',
-          '--snow-rest-y': ((i * 38.1) % 100) + '%',
-          animationDelay: -(i * 1.62) + 's',
-          animationDuration: (6 + i % 4) + 's',
-        } as CSSProperties} />)}
-      </div>
+    </div>
+  );
+}
+
+export function WinterSnow() {
+  return (
+    <div className="winter-snow" aria-hidden="true">
+      {Array.from({ length: 72 }, (_, i) => <i key={i} style={{
+        left: ((i * .61803 + .03) % 1 * 100) + '%',
+        '--snow-rest-y': ((i * 38.197) % 100) + '%',
+        '--snow-size': (2 + i % 4) + 'px',
+        '--snow-alpha': .2 + (i % 5) * .075,
+        animationDelay: -(i * 1.37) + 's',
+        animationDuration: (12 + i % 7) + 's',
+      } as CSSProperties} />)}
     </div>
   );
 }

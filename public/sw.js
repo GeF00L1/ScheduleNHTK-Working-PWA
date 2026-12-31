@@ -1,5 +1,5 @@
-/* Service Worker для PWA «Расписание НХТК» (v2.0.0+16) */
-const SW_VERSION = '2.0.0+16';
+/* Service Worker для PWA «Расписание НХТК» (v2.0.2+18) */
+const SW_VERSION = '2.0.2+18';
 const SHELL_CACHE = `nhtk-shell-teachers-${SW_VERSION}`;
 const RUNTIME_CACHE = `nhtk-runtime-${SW_VERSION}`;
 const DATA_CACHE = 'nhtk-schedule-data-1.5.0+7'; // Сохраняем данные при обновлении интерфейса.
