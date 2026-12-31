@@ -8,6 +8,7 @@ import { useApp, useDayLessons, useRangeLessons } from '../../state/AppContext';
 import { LessonDetailsDialog } from '../components/LessonDetailsDialog';
 import { LessonCard } from '../components/LessonCard';
 import { PageHeading } from '../components/PageHeading';
+import { showsWinterDecoration, WinterDecoration } from '../components/WinterDecoration';
 import { DesignIcon } from '../components/DesignIcon';
 import { pulseElement, useStaggerList } from '../motion';
 
@@ -64,6 +65,7 @@ export function HomeScreen() {
   return <>
     <div className="screen-scroll campus-page" ref={listRef}>
       <div className="responsive-body">
+        {showsWinterDecoration(t.month, t.day) && <WinterDecoration />}
         <PageHeading caption={dateLabel} title={greeting} action={
           <button ref={syncBtnRef} className="round-action" aria-label="Синхронизировать расписание"
             disabled={syncRunning} onClick={() => void handleSyncClick()}>
