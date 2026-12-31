@@ -62,8 +62,8 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
         }
         if (decoded.includes('/releases')) {
           return new Response(JSON.stringify({
-            tag_name: 'v2.0.0+20',
-            html_url: 'https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v2.0.0',
+            tag_name: 'v2.0.3+20',
+            html_url: 'https://github.com/GeF00L1/ScheduleNHTK-Working/releases/tag/v2.0.3',
             body: '### Список изменений',
           }), { status: 200 });
         }
@@ -119,7 +119,7 @@ describe('Полный UI-поток PWA «Расписание НХТК»', () 
     await screen.findByTitle('Доступно обновление');
     expect(screen.queryByText(/Новая версия мобильного приложения/)).toBeNull();
     fireEvent.click(screen.getAllByText('Настройки')[0]);
-    expect(await screen.findByText(/Новая версия мобильного приложения 2.0.0/)).toBeInTheDocument();
+    expect(await screen.findByText(/Новая версия мобильного приложения 2.0.3/)).toBeInTheDocument();
     expect(screen.getByText('Что нового').closest('details')).not.toHaveAttribute('open');
   });
 
