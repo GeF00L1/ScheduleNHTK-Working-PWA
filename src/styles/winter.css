@@ -50,32 +50,40 @@
 .winter-bulb.blue { --bulb: #8fbbff; }
 
 .winter-snow {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  color: var(--accent);
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+  color: #6987b6;
 }
+
+:root[data-theme='dark'] .winter-snow { color: #e7f2ff; }
 
 .winter-snow i {
   position: absolute;
   top: var(--snow-rest-y);
-  width: 2px;
-  height: 2px;
+  width: var(--snow-size);
+  height: var(--snow-size);
   border-radius: 50%;
   background: currentColor;
-  opacity: .46;
+  opacity: var(--snow-alpha);
 }
-.winter-snow i:nth-child(2n) { width: 3px; height: 3px; }
+
+@media (max-width: 699px) {
+  .winter-snow i:nth-child(n + 55) { display: none; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .winter-snow i {
     top: 0;
-    animation: winter-fall 8s linear infinite;
+    animation: winter-fall 16s linear infinite;
   }
 }
 
 @keyframes winter-fall {
-  0% { transform: translate(0, -3px); opacity: 0; }
-  40% { transform: translate(5px, 17px); opacity: .65; }
-  75% { transform: translate(-2px, 32px); opacity: .45; }
-  100% { transform: translate(3px, 46px); opacity: 0; }
+  0% { transform: translate(0, -6px); opacity: 0; }
+  20% { transform: translate(10px, 20dvh); opacity: var(--snow-alpha); }
+  65% { transform: translate(-8px, 65dvh); opacity: var(--snow-alpha); }
+  100% { transform: translate(4px, 100dvh); opacity: 0; }
 }

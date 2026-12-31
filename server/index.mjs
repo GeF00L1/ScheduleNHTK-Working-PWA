@@ -38,7 +38,7 @@ const server = http.createServer(async (req, res) => {
   if (reqUrl.pathname === '/api/schedule') return schedule(req, res);
   if (reqUrl.pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, version: '2.0.0+16' }));
+    res.end(JSON.stringify({ ok: true, version: '2.0.2+18' }));
     return;
   }
   res.setHeader('X-Content-Type-Options', 'nosniff');

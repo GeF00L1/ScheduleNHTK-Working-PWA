@@ -1,3 +1,5 @@
+import { showsWinterDecoration, WinterSnow } from './components/WinterDecoration';
+import { collegeTime } from '../core/tz';
 /**
  * Корневой компонент PWA (`NhtkScheduleApp` + `RootGate` + `MainShell` из `lib/ui/app.dart`):
  *  - компактная боковая панель `_LinearSidebar` на широких экранах (>= 700px);
@@ -43,8 +45,14 @@ export function NhtkSchedulePwaApp() {
   return (
     <AppProvider>
       <RootGate />
+      <SeasonalSnow />
     </AppProvider>
   );
+}
+
+function SeasonalSnow() {
+  const date = collegeTime(useApp().nowMs);
+  return showsWinterDecoration(date.month, date.day) ? <WinterSnow /> : null;
 }
 
 function RootGate() {
